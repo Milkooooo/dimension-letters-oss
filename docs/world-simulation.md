@@ -21,5 +21,8 @@ One tick handles at most two decisions, sequentially. A model turn can require u
 ## Queue safeguards
 Event/actor keys deduplicate jobs. New player group input cancels outstanding jobs for older player input but does not cancel unrelated public events. In-flight generation checks the selected world, pause state, actor availability, clock and current scoped context before committing; stale results are dropped. Reload marks running jobs interrupted rather than replaying them. Terminal jobs can be cleared; event history is bounded, as is the queue. The simulator is single-user/single-tab: browser storage is not a transactional database or a distributed lock, so do not open multiple active tabs or use as a hosted service.
 
+## Daily planning (v0.3.1)
+See [daily planning and dynamic events](daily-planning.md) for the new opt-in daily plan and recurrence layer.
+
 ## Limits
-The scheduler creates opportunities rather than forcing all characters to speak; the mock is deterministic and visibly labeled, not evidence of autonomous intelligence. Model-driven planning, generated daily schedules, selective reading receipts, character-to-character private conversations, recurring world events, actual delayed bubble delivery and persistent background orchestration are future work. No private source material is included. Real-model and browser integration testing remain outstanding.
+The scheduler creates opportunities rather than forcing all characters to speak; the mock is deterministic and visibly labeled, not evidence of autonomous intelligence. Automatic model-driven planning, selective reading receipts, character-to-character private conversations, actual delayed bubble delivery and persistent background orchestration are future work. No private source material is included. Real-model and browser integration testing remain outstanding.

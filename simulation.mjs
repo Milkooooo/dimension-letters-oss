@@ -1,3 +1,5 @@
+import {plannedAvailability} from "./planning.mjs";
+
 export function simInit(world,now=Date.now()){
  if(!Number.isSafeInteger(now)||now<0)throw Error("Invalid clock");
  world.sim??={now,mode:"real",lastWall:now,paused:false,actors:{},events:[],jobs:[],log:[]};
@@ -24,7 +26,7 @@ export function availability(world,id,at=simInit(world).now){
  const cfg=simInit(world).actors[id];if(!cfg?.enabled)return {state:"disabled",label:""};
  const m=Math.floor(at/60000)%1440;
  const w=cfg.windows.find(x=>x.start<x.end?m>=x.start&&m<x.end:m>=x.start||m<x.end);
- return w?{state:w.state,label:w.label}:{state:"available",label:""};
+ return w?{state:w.state,label:w.label}:plannedAvailability(world,id,at)??{state:"available",label:""};
 }
 
 export function setClock(world,{mode,paused},wall=Date.now()){
@@ -42,13 +44,14 @@ export function advanceClock(world,{wall=Date.now(),minutes=0}={}){
  return s.now;
 }
 
-export function addEvent(world,{text,due,kind="world",sourceId=null},id=crypto.randomUUID()){
+export function addEvent(world,{text,due,kind="world",sourceId=null,actorId=null,recurrenceId=null},id=crypto.randomUUID()){
  const s=simInit(world);
- if(typeof id!=="string"||!id||typeof text!=="string"||!text.trim()||text.length>500||!Number.isSafeInteger(due)||due<s.now||!["world","group-message"].includes(kind))throw Error("Invalid event");
+ if(typeof id!=="string"||!id||typeof text!=="string"||!text.trim()||text.length>500||!Number.isSafeInteger(due)||due<s.now||!["world","group-message","personal-opportunity"].includes(kind))throw Error("Invalid event");
+ if(kind==="personal-opportunity"&&(!actorId||!world.characters.some(c=>c.id===actorId)))throw Error("Invalid personal opportunity");
  if(kind==="group-message"&&(!sourceId||!world.messages.some(m=>m.id===sourceId&&m.sender==="user"&&m.room==="group")))throw Error("Invalid group source");
  if(s.events.some(e=>e.id===id||kind==="group-message"&&e.kind===kind&&e.sourceId===sourceId))return null;
  if(s.events.length>=500)throw Error("Event limit reached; clear finished events");
- const e={id,text:text.trim(),due,kind,sourceId,status:"pending",createdAt:new Date().toISOString()};
+ const e={id,text:text.trim(),due,kind,sourceId,actorId,recurrenceId,status:"pending",createdAt:new Date().toISOString()};
  s.events.push(e);simLog(s,"event-created",id);return e;
 }
 
@@ -68,11 +71,12 @@ export function populateJobs(world){
  const enabled=world.characters.filter(c=>s.actors[c.id]?.enabled).map(c=>c.id);
  for(const e of s.events.filter(e=>e.status==="pending"&&e.due<=s.now).sort((a,b)=>a.due-b.due||a.id.localeCompare(b.id))){
   if(s.now>e.due+2*3600000){e.status="expired";simLog(s,"event-expired",e.id);continue;}
-  if(!enabled.length){e.status="processed";continue;}
-  if(s.jobs.length+enabled.length>2000)break;
+  const candidates=e.kind==="personal-opportunity"?enabled.filter(id=>id===e.actorId):enabled;
+  if(!candidates.length){e.status="processed";continue;}
+  if(s.jobs.length+candidates.length>2000)break;
   // Rotate the starting candidate by event index to avoid a fixed first speaker.
-  const offset=s.events.indexOf(e)%enabled.length;
-  for(const id of [...enabled.slice(offset),...enabled.slice(0,offset)]){
+  const offset=s.events.indexOf(e)%candidates.length;
+  for(const id of [...candidates.slice(offset),...candidates.slice(0,offset)]){
    const key=JSON.stringify([e.id,id]);
    if(!s.jobs.some(j=>j.id===key))s.jobs.push({id:key,eventId:e.id,actorId:id,room:"group",status:"pending",expires:e.due+2*3600000});
   }

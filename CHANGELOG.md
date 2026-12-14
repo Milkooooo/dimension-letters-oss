@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.1
+- Add opt-in daily routine planning, future-only revisions and explicit AI proposals.
+- Add personal opportunities and recurring public event scheduling with deduplication.
+- Add planner UI, validation, regression tests and design documentation.
+
 ## 0.3.0
 - Add independent world clocks, pause and manual time advancement.
 - Add per-character daily availability, public events and bounded multi-actor queue.

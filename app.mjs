@@ -3,7 +3,8 @@ import {remember,forget,contextFor} from './engine.mjs';
 import {addExample,removeExample,selectExamples,validateTurn,mockTurn} from './language.mjs';
 import {recordFeedback,feedbackExamples,clearFeedback} from './feedback.mjs';
 import {simInit,actorConfig,availability,setClock,advanceClock,addEvent,onGroupMessage,takeJob,finishJob,recoverJobs,clearFinished,simulationContext} from './simulation.mjs';
-const $=id=>document.getElementById(id); let state; let room='group'; let pending=false; let mode='offline'; let reviewEnabled=true; let providerReady=false; let simRunning=false;
+import {dayKey,dayMinute,planning,planSettings,draftDay,getDay,applyDay,validateBlocks,addRecurrence,disableRecurrence,refreshPlanning} from './planning.mjs';
+const $=id=>document.getElementById(id); let state; let room='group'; let pending=false; let mode='offline'; let reviewEnabled=true; let providerReady=false; let simRunning=false; let planningBusy=false; let planDraft=null;
 try { state=JSON.parse(localStorage.getItem(STORAGE_KEY)) || initialState(); if(!Array.isArray(state.worlds)||!state.worlds.length||!state.worlds.every(w=>Array.isArray(w.characters)&&Array.isArray(w.messages))) state=initialState(); } catch {state=initialState();}
 for(const w of state.worlds)if(w.sim)recoverJobs(w);
 const current=()=>state.worlds.find(w=>w.id===state.active)||state.worlds[0];
@@ -52,7 +53,7 @@ $('exampleform').onsubmit=e=>{e.preventDefault();perform(()=>{addExample(current
 $('memoryform').onsubmit=e=>{e.preventDefault();perform(()=>{remember(current(),$('replychar').value,room,$('memorytext').value);e.target.reset();});};
 fetch('/api/status').then(r=>{if(!r.ok)throw Error();return r.json();}).then(x=>{mode=x.provider==='compatible'?'compatible':'mock';providerReady=true;reviewEnabled=x.reviewEnabled!==false;$('provider').textContent=mode==='compatible'?'远程/本地兼容模型已配置 · 请求可能产生费用并发送所选上下文':'模拟模式 · 不调用 AI';}).catch(()=>{providerReady=true;$('provider').textContent='离线模拟模式 · 启动 Node 服务以连接模型';});
 $('reply').onclick=async()=>{
- if(pending||simRunning)return;const w=current(),id=$('replychar').value,target=room;
+ if(pending||simRunning||planningBusy)return;const w=current(),id=$('replychar').value,target=room;
  let ctx;try{ctx=languageContext(w,id,target);}catch(e){$('status').textContent=e.message;return;}
  if(mode==='compatible'&&!confirm('Send selected character, messages, memories and style examples to the configured provider? '+(reviewEnabled?'Up to two model requests. ':'One model request. ')+'This may incur charges.'))return;
  pending=true;$('reply').disabled=true;$('status').textContent='生成决策…';
@@ -72,7 +73,7 @@ function renderSimulation(){
  $('clockmode').value=s.mode;$('clockpause').checked=s.paused;
  sel.replaceChildren();w.characters.forEach(c=>opt(sel,c.id,c.name));
  if([...sel.options].some(o=>o.value===prev))sel.value=prev;
- loadActor();
+ loadActor();renderPlanning();
  $('actorstates').textContent=w.characters.map(c=>c.name+': '+availability(w,c.id).state).join(' · ');
  $('simqueue').textContent='待处理 '+s.jobs.filter(j=>j.status==='pending').length+' · 运行 '+s.jobs.filter(j=>j.status==='running').length+' · 待触发事件 '+s.events.filter(e=>e.status==='pending').length;
  $('simtick').disabled=simRunning||pending||s.paused;
@@ -81,29 +82,29 @@ function renderSimulation(){
 function fmtMinute(m){return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');}
 function loadActor(){const cfg=simInit(current()).actors[$('simactor').value];$('actorenabled').checked=!!cfg?.enabled;$('actorwindows').value=(cfg?.windows||[]).map(w=>fmtMinute(w.start)+'-'+fmtMinute(w.end)+' '+w.state+' '+w.label).join('\n');}
 function parseWindows(raw){return raw.split('\n').filter(x=>x.trim()).map(line=>{const m=line.trim().match(/^(\d\d):(\d\d)-(\d\d):(\d\d)\s+(available|busy|asleep)(?:\s+(.*))?$/);if(!m||+m[1]>23||+m[2]>59||+m[3]>23||+m[4]>59)throw Error('Use HH:MM-HH:MM available/busy/asleep label');return {start:+m[1]*60+ +m[2],end:+m[3]*60+ +m[4],state:m[5],label:m[6]||''};});}
-$('simactor').onchange=loadActor;
+$('simactor').onchange=()=>{planDraft=null;loadActor();renderPlanning();};
 $('clockform').onsubmit=e=>{e.preventDefault();perform(()=>{const w=current();advanceClock(w);setClock(w,{mode:$('clockmode').value,paused:$('clockpause').checked});});};
 $('advanceform').onsubmit=e=>{e.preventDefault();perform(()=>{const w=current();if(simInit(w).mode!=='manual')throw Error('Select manual clock first');advanceClock(w,{minutes:Number($('advance').value)});});};
 $('actorform').onsubmit=e=>{e.preventDefault();perform(()=>actorConfig(current(),$('simactor').value,{enabled:$('actorenabled').checked,windows:parseWindows($('actorwindows').value)}));};
 $('eventform').onsubmit=e=>{e.preventDefault();perform(()=>{const w=current(),delay=Number($('eventdelay').value);if(!Number.isInteger(delay)||delay<0||delay>1440)throw Error('Invalid delay');advanceClock(w);addEvent(w,{text:$('eventtext').value,due:simInit(w).now+delay*60000});e.target.reset();});};
 $('simclear').onclick=()=>perform(()=>clearFinished(current()));
 async function runSimulation(automatic=false){
- if(!providerReady||pending||simRunning||document.hidden)return;
+ if(!providerReady||pending||simRunning||planningBusy||document.hidden)return;
  const w=current(),s=simInit(w);if(s.paused)return;
  if(automatic&&mode==='compatible'){$('simauto').checked=false;return;}
  if(mode==='compatible'&&!confirm('Run at most two character decisions (up to four model requests). Public events and selected character context will be sent to the configured provider and may incur charges.'))return;
  simRunning=true;$('simtick').disabled=true;$('reply').disabled=true;
  try{
-  advanceClock(w);save();
+  advanceClock(w);refreshPlanning(w,(data,id)=>addEvent(w,data,id));save();
   for(let i=0;i<2;i++){
    if(current()!==w||s.paused||document.hidden)break;
    const task=takeJob(w);if(!task){save();break;}save();
    const id=task.job.actorId,source=languageContext(w,id,'group'),snapshot=JSON.stringify(source),ctx=simulationContext(source,task);
    try{
     let turn;
-    if(mode==='offline'||mode==='mock'){turn=task.event.kind==='world'?{action:'reply',bubbles:['【Mock / 模拟】'+source.character.name+' 看到了公开事件。']}:mockTurn(ctx);}
+    if(mode==='offline'||mode==='mock'){turn=task.event.kind==='personal-opportunity'?{action:'silent',bubbles:[]}:task.event.kind==='world'?{action:'reply',bubbles:['【Mock / 模拟】'+source.character.name+' 看到了公开事项。']}:mockTurn(ctx);}
     else{const r=await fetch('/api/reply',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(ctx)});const data=await r.json();if(!r.ok)throw Error(data.error||'Request failed');turn=validateTurn(data);}
-    if(current()!==w||s.paused||document.hidden||availability(w,id).state!=='available'||JSON.stringify(languageContext(w,id,'group'))!==snapshot||s.now!==task.worldTime){finishJob(w,task.job.id,'stale');save();continue;}
+    if(current()!==w||s.paused||document.hidden||availability(w,id).state!=='available'||availability(w,id).label!==task.activity||JSON.stringify(languageContext(w,id,'group'))!==snapshot||s.now!==task.worldTime){finishJob(w,task.job.id,'stale');save();continue;}
     if(finishJob(w,task.job.id,turn.action==='reply'?'spoken':'silent')&&turn.action==='reply'){
      for(const bubble of turn.bubbles){const m=addMessage(w,id,bubble,'group');m.source=mode==='compatible'?'model':'mock';m.worldTime=new Date(task.worldTime).toISOString();m.simEventId=task.event.id;}
     }
@@ -112,6 +113,35 @@ async function runSimulation(automatic=false){
   }
  }finally{simRunning=false;save();render();}
 }
+
+function planLines(blocks){return blocks.map(b=>fmtMinute(b.start)+'-'+fmtMinute(b.end)+' '+b.state+' '+b.label).join('\n');}
+function parsePlan(raw){return validateBlocks(raw.split('\n').filter(s=>s.trim()).map(line=>{const m=line.trim().match(/^(\d\d):(\d\d)-(\d\d):(\d\d)\s+(available|busy|asleep)(?:\s+(.*))?$/);if(!m||+m[1]>23||+m[2]>59||+m[3]>24||+m[4]>59||(+m[3]===24&&+m[4]!==0))throw Error('Use HH:MM-HH:MM state label (end may be 24:00)');return {start:+m[1]*60+ +m[2],end:+m[3]*60+ +m[4],state:m[5],label:m[6]||''};}));}
+function renderPlanning(){
+ const w=current(),id=$('simactor').value,p=planning(w),settings=p.settings[id],row=getDay(w,id),date=dayKey(w.sim.now);
+ $('planauto').checked=!!settings?.auto;$('planopportunity').checked=!!settings?.opportunity;
+ const validDraft=planDraft&&planDraft.worldId===w.id&&planDraft.actorId===id&&planDraft.date===date;
+ $('planmeta').textContent=date+' UTC · '+(row?'已保存计划 v'+row.revision+' ('+row.source+')':'暂无当日计划')+(validDraft?' · 未应用提案':'');
+ $('planblocks').value=validDraft?planLines(planDraft.blocks):row?planLines(row.blocks):'';
+ $('planai').disabled=planningBusy||!id;$('planapply').disabled=planningBusy||!id;
+ const list=$('repeatList');list.replaceChildren();for(const r of p.recurrences.filter(x=>x.enabled)){const item=document.createElement('p'),b=document.createElement('button');item.textContent=fmtMinute(r.minute)+' UTC · '+r.text+' ';b.textContent='停用';b.type='button';b.onclick=()=>perform(()=>disableRecurrence(w,r.id));item.append(b);list.append(item);}
+}
+$('planform').onsubmit=e=>{e.preventDefault();perform(()=>planSettings(current(),$('simactor').value,{auto:$('planauto').checked,opportunity:$('planopportunity').checked}));};
+$('planlocal').onclick=()=>perform(()=>{const w=current();advanceClock(w);applyDay(w,$('simactor').value,[],{source:'local-template',reason:'Requested local plan'});planDraft=null;});
+$('planapply').onclick=()=>perform(()=>{const w=current(),id=$('simactor').value,raw=$('planblocks').value;advanceClock(w);const src=planDraft&&planDraft.worldId===w.id&&planDraft.actorId===id&&planDraft.date===dayKey(w.sim.now)&&planLines(planDraft.blocks)===raw?'model-proposal':'author';applyDay(w,id,parsePlan(raw),{source:src,reason:'Explicit author application'});planDraft=null;});
+$('planai').onclick=async()=>{
+ if(!providerReady||pending||simRunning||planningBusy)return;
+ const w=current(),id=$('simactor').value,c=w.characters.find(x=>x.id===id),cfg=simInit(w).actors[id];if(!c||!cfg?.enabled){$('status').textContent='请先启用该角色';return;}
+ if(mode!=='compatible'){$('status').textContent='AI 提案需要配置兼容模型；可使用免费底稿';return;}
+ if(!confirm('Send selected fictional character profile and routine to configured model for one paid request? This produces a proposal only.'))return;
+ advanceClock(w);const date=dayKey(w.sim.now),routine=JSON.stringify(cfg.windows),minute=dayMinute(w.sim.now);
+ planningBusy=true;$('planai').disabled=true;
+ try{const r=await fetch('/api/plan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:c.name,description:c.description,date,minute,routine:draftDay(cfg.windows).filter(b=>b.label!=='Unscheduled'&&!b.label.endsWith('(planned)'))})});const data=await r.json();if(!r.ok)throw Error(data.error||'Plan request failed');
+  if(current()!==w||$('simactor').value!==id||dayKey(w.sim.now)!==date||JSON.stringify(w.sim.actors[id]?.windows)!==routine)throw Error('Plan context changed');
+  planDraft={worldId:w.id,actorId:id,date,blocks:validateBlocks(data.blocks)};$('status').textContent='提案已生成，请检查后应用';
+ }catch(e){$('status').textContent=e.message;}finally{planningBusy=false;renderPlanning();}
+};
+$('repeatForm').onsubmit=e=>{e.preventDefault();perform(()=>{const w=current();advanceClock(w);const [h,m]=$('repeatTime').value.split(':').map(Number);const days={daily:[0,1,2,3,4,5,6],weekdays:[1,2,3,4,5],weekend:[0,6]}[$('repeatDays').value];addRecurrence(w,{text:$('repeatText').value,minute:h*60+m,days});e.target.reset();});};
+
 $('simtick').onclick=()=>runSimulation(false);
 setInterval(()=>{if($('simauto').checked&&!document.hidden&&mode!=='compatible'&&simInit(current()).mode==='real')runSimulation(true);},30000);
 
