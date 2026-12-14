@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.2
+- Add local author approval, rejection and message revision history.
+- Retrieve only latest opted-in model-message corrections in matching scope.
+- Add feedback panel, scoped deletion and regression tests.
+- Document provenance, privacy and evaluation limits.
+
 ## 0.2.1
 - Add scoped user-curated contrast examples, lexical retrieval, ordered reply bubbles and optional review.
 - Add style editor, advisory repetition detection and regression tests.

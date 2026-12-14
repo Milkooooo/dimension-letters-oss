@@ -10,5 +10,8 @@ A generic context-aware fictional chat pipeline, not a trained model. No private
 
 Add a situation, optional initial draft, preferred wording and optional reason in the style examples panel. Examples are local until a model generation is requested, then selected examples are sent to the configured provider. Only enter material you have permission to use. Set DL_LANGUAGE_REVIEW=0 to disable review. A speaking turn normally uses two model requests, a silent turn one; mock mode uses none.
 
+## Author feedback
+See [author feedback](author-feedback.md) for the opt-in revision-to-example loop introduced in v0.2.2.
+
 ## Evaluation and limits
 Tests use fictional examples and stubbed model responses. They verify mechanics, not human-level naturalness. Actual quality requires evaluation on diverse consented conversations. Live model and full browser tests remain outstanding. Group relationship profiles, automatic edit ingestion, semantic retrieval, authorized image catalogs, delayed delivery and autonomous scheduling are not implemented. No private data, actual dialogue samples or private backend configuration is included.

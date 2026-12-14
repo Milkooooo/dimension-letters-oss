@@ -10,7 +10,7 @@ const model=process.env.DL_MODEL;
 const endpoint=new URL(process.env.DL_API_URL||'https://api.openai.com/v1/chat/completions');
 if(!['mock','compatible'].includes(provider))throw Error('Invalid DL_PROVIDER');
 if(provider==='compatible'&&(!model||(!['https:'].includes(endpoint.protocol)&&!(endpoint.protocol==='http:'&&['localhost','127.0.0.1','[::1]'].includes(endpoint.hostname)))||endpoint.username||endpoint.password||endpoint.hash))throw Error('Set DL_MODEL and a valid HTTPS or loopback HTTP endpoint');
-const assets={'/':'index.html','/index.html':'index.html','/app.mjs':'app.mjs','/core.mjs':'core.mjs','/engine.mjs':'engine.mjs','/language.mjs':'language.mjs','/style.css':'style.css'};
+const assets={'/':'index.html','/index.html':'index.html','/app.mjs':'app.mjs','/core.mjs':'core.mjs','/engine.mjs':'engine.mjs','/language.mjs':'language.mjs','/feedback.mjs':'feedback.mjs','/style.css':'style.css'};
 const types={html:'text/html; charset=utf-8',mjs:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8'};
 function json(res,code,body){res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(body));}
 async function body(req){let size=0;const chunks=[];for await(const chunk of req){size+=chunk.length;if(size>512*1024)throw Error('Request too large');chunks.push(chunk);}return JSON.parse(Buffer.concat(chunks).toString('utf8'));}
@@ -42,4 +42,4 @@ const server=http.createServer(async(req,res)=>{
  if(req.method!=='GET'||!Object.hasOwn(assets,req.url))return json(res,404,{error:'Not found'});
  try{const file=assets[req.url];res.writeHead(200,{'Content-Type':types[file.split('.').at(-1)],'Cache-Control':'no-store'});res.end(await readFile(new URL(file,import.meta.url)));}catch{res.end();}
 });
-server.listen(port,host,()=>console.log('Dimension Letters OSS 0.2.1 at '+origin+' ('+provider+')'));
+server.listen(port,host,()=>console.log('Dimension Letters OSS 0.2.2 at '+origin+' ('+provider+')'));
