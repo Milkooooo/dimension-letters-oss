@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.1
+- Add versioned world and character templates with strict validation and explicit design-only exports.
+- Add preview, local import/export, new identity remapping and paused/disabled simulation defaults.
+- Add world premise and character style context, original example templates, documentation and regression tests.
+
 ## 0.4.0
 - Add opt-in declarative JSON plugin API for advisory language diagnostics and public worker events.
 - Validate manifests, permissions, world scope and occurrence deduplication; no executable extensions.

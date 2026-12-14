@@ -1,4 +1,4 @@
-# Dimension Letters OSS · v0.4.0
+# Dimension Letters OSS · v0.4.1
 
 An independent, local-first character messaging and interactive storytelling prototype. No private application code, data, accounts, assets or database are included.
 
@@ -39,6 +39,8 @@ The public project is an incremental, independently written reimplementation of 
 
 - Declarative plugin API: opt-in JSON extensions for advisory dialogue diagnostics and recurring public events in the mock worker. See [plugin API](docs/plugins.md).
 
+- Portable world and character templates with explicit design-only export, fresh identities, paused imports and reusable style/routine configuration. See [template format](docs/templates.md).
+
 ## Quick start
 Node.js 22+ is required for the local server and tests.
 
@@ -68,6 +70,9 @@ The optional command-line worker runs independently of the browser on an exporte
 
 ## Extensions
 Optional local JSON manifests can add bounded review diagnostics and public worker events without executing third-party code. See [plugin API and sample](docs/plugins.md). Extensions are disabled by default.
+
+## Templates
+Use the browser template panel to preview, import and export design-only JSON. Start with the [original example world](templates/harbor-workshop.json); see [schema and privacy limits](docs/templates.md). Templates are not full backups and are never uploaded automatically.
 
 ## Tests
 ```sh

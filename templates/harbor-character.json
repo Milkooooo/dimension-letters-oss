@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "kind": "character",
+  "metadata": {
+    "title": "Harbor Workshop",
+    "author": "Dimension Letters OSS contributors",
+    "license": "MIT",
+    "description": "An original fictional repair workshop and archive. No actual user data."
+  },
+  "characters": [
+    {
+      "key": "c1",
+      "name": "Mara",
+      "description": "A practical instrument repairer who works carefully and dislikes overpromising.",
+      "style": "Concrete, occasionally dry humor; explain technical issues when asked.",
+      "routine": [
+        {
+          "start": 1380,
+          "end": 420,
+          "state": "asleep",
+          "label": "Sleep"
+        },
+        {
+          "start": 540,
+          "end": 720,
+          "state": "busy",
+          "label": "Repair work"
+        }
+      ]
+    }
+  ]
+}

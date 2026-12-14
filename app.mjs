@@ -5,6 +5,7 @@ import {recordFeedback,feedbackExamples,clearFeedback} from './feedback.mjs';
 import {simInit,actorConfig,availability,setClock,advanceClock,addEvent,onGroupMessage,takeJob,finishJob,recoverJobs,clearFinished,simulationContext} from './simulation.mjs';
 import {dayKey,dayMinute,planning,planSettings,draftDay,getDay,applyDay,validateBlocks,addRecurrence,disableRecurrence,refreshPlanning} from './planning.mjs';
 import {social,pairFor,openPair,canSpeak,setRelationship,relationshipContext,setRoute,routeOpportunity} from './social.mjs';
+import {parseTemplate,exportTemplate,instantiateWorld,instantiateCharacter} from './templates.mjs';
 const $=id=>document.getElementById(id); let state; let room='group'; let pending=false; let mode='offline'; let reviewEnabled=true; let providerReady=false; let simRunning=false; let planningBusy=false; let planDraft=null;
 try { state=JSON.parse(localStorage.getItem(STORAGE_KEY)) || initialState(); if(!Array.isArray(state.worlds)||!state.worlds.length||!state.worlds.every(w=>Array.isArray(w.characters)&&Array.isArray(w.messages))) state=initialState(); } catch {state=initialState();}
 for(const w of state.worlds)if(w.sim)recoverJobs(w);
@@ -15,7 +16,7 @@ function render(){const selected=$('replychar').value;const w=current(); state.a
  $('room').replaceChildren();opt($('room'),'group','群聊 / Group');w.characters.forEach(c=>opt($('room'),c.id,c.name+' · 私聊'));for(const p of social(w).pairs){opt($('room'),p.id,p.members.map(id=>w.characters.find(c=>c.id===id)?.name||'?').join(' ↔ ')+' · 作者观察室');}if(room!=='group'&&!w.characters.some(c=>c.id===room)&&!pairFor(w,room))room='group';$('room').value=room;
  $('characters').replaceChildren();$('replychar').replaceChildren();for(const c of w.characters){const p=document.createElement('p');p.textContent=c.name+' · '+c.description;$('characters').append(p);if(canSpeak(w,c.id,room))opt($('replychar'),c.id,c.name);}
  if([...$('replychar').options].some(o=>o.value===selected))$('replychar').value=selected;
- $('send').hidden=!!pairFor(w,room);$('reply').disabled=pending||!$('replychar').options.length;$('messages').replaceChildren();for(const m of w.messages.filter(m=>m.room===room)){const el=document.createElement('article');el.className=m.sender==='user'?'mine':'';const meta=document.createElement('small');meta.textContent=(m.sender==='user'?'你 / You':w.characters.find(c=>c.id===m.sender)?.name||'Unknown')+' · '+new Date(m.time).toLocaleTimeString();const content=document.createElement('div');content.textContent=m.text;el.append(meta,content);$('messages').append(el);}$('messages').scrollTop=$('messages').scrollHeight;renderMemories();renderExamples();renderFeedback();renderSimulation();renderSocial();}
+ $('send').hidden=!!pairFor(w,room);$('reply').disabled=pending||!$('replychar').options.length;$('messages').replaceChildren();for(const m of w.messages.filter(m=>m.room===room)){const el=document.createElement('article');el.className=m.sender==='user'?'mine':'';const meta=document.createElement('small');meta.textContent=(m.sender==='user'?'你 / You':w.characters.find(c=>c.id===m.sender)?.name||'Unknown')+' · '+new Date(m.time).toLocaleTimeString();const content=document.createElement('div');content.textContent=m.text;el.append(meta,content);$('messages').append(el);}$('messages').scrollTop=$('messages').scrollHeight;renderMemories();renderExamples();renderFeedback();renderSimulation();renderSocial();renderTemplateControls();}
 function perform(fn){try{fn();save();render();}catch(e){$('status').textContent=e.message;}}
 $('world').onchange=()=>perform(()=>{state.active=$('world').value;room='group';});$('room').onchange=()=>{room=$('room').value;render();};
 $('newworld').onsubmit=e=>{e.preventDefault();perform(()=>{const w=createWorld($('worldname').value);state.worlds.push(w);state.active=w.id;room='group';e.target.reset();});};
@@ -165,5 +166,33 @@ $('socialFrom').onchange=renderRelationship;$('socialTo').onchange=renderRelatio
 $('relationshipForm').onsubmit=e=>{e.preventDefault();perform(()=>{const w=current(),a=$('socialFrom').value,b=$('socialTo').value;openPair(w,a,b);setRelationship(w,a,b,$('relationshipNote').value);});};
 $('routePair').onclick=()=>perform(()=>{const w=current(),a=$('socialFrom').value,b=$('socialTo').value;setRoute(w,a,openPair(w,a,b).id);});
 $('routeGroup').onclick=()=>perform(()=>setRoute(current(),$('socialFrom').value,'group'));
+
+
+function renderTemplateControls(){
+ const w=current(),s=$('templateCharacter'),prev=s.value;s.replaceChildren();
+ w.characters.forEach(c=>opt(s,c.id,c.name));if([...s.options].some(o=>o.value===prev))s.value=prev;
+ $('worldPremise').value=w.premise||'';loadTemplateStyle();
+}
+function loadTemplateStyle(){const c=current().characters.find(c=>c.id===$('templateCharacter').value);$('characterStyle').value=c?.style||'';}
+$('templateCharacter').onchange=loadTemplateStyle;
+$('premiseSave').onclick=()=>perform(()=>{current().premise=$('worldPremise').value.trim().slice(0,4000);});
+$('styleSave').onclick=()=>perform(()=>{const c=current().characters.find(c=>c.id===$('templateCharacter').value);if(!c)throw Error('Select a character');c.style=$('characterStyle').value.trim().slice(0,1000);});
+$('templatePrepare').onclick=()=>{try{
+ const kind=$('templateKind').value,t=exportTemplate(current(),{kind,characterId:$('templateCharacter').value,metadata:{title:$('templateTitle').value,author:$('templateAuthor').value,license:$('templateLicense').value}});
+ $('templateText').value=JSON.stringify(t,null,2);$('templateStatus').textContent='Preview created locally. Review every field before sharing.';
+}catch(e){$('templateStatus').textContent=e.message;}};
+$('templateFile').onchange=async()=>{const f=$('templateFile').files[0];if(!f)return;try{if(f.size>512*1024)throw Error('File exceeds 512 KiB');const t=parseTemplate(await f.text());$('templateText').value=JSON.stringify(t,null,2);$('templateStatus').textContent='Valid template loaded. Nothing imported yet.';}catch(e){$('templateStatus').textContent=e.message;}finally{$('templateFile').value='';}};
+$('templateDownload').onclick=()=>{try{const t=parseTemplate($('templateText').value);if(!confirm('Share only reviewed fictional design material. Names, descriptions, relationship notes and schedules may contain private information. Download this exact validated template?'))return;const url=URL.createObjectURL(new Blob([JSON.stringify(t,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='dimension-letters-'+t.kind+'-template.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(e){$('templateStatus').textContent=e.message;}};
+$('templateImport').onclick=()=>{try{
+ if(pending||simRunning||planningBusy)throw Error('Wait until the current operation finishes');
+ const t=parseTemplate($('templateText').value);
+ if(!confirm(t.kind==='world'?'Create a new paused world with '+t.characters.length+' characters? Existing worlds stay unchanged.':'Add this character to the current world? It will be disabled for autonomous simulation.'))return;
+ if(t.kind==='world'){
+  if(state.worlds.length>=50)throw Error('World limit reached');
+  const reserved=state.worlds.flatMap(w=>[w.id,...w.characters.map(c=>c.id),...(w.social?.pairs||[]).map(p=>p.id)]);
+  const w=instantiateWorld(t,{reserved});state.worlds.push(w);state.active=w.id;room='group';$('simauto').checked=false;
+ }else{const w=current(),x=instantiateCharacter(t,w);simInit(w);w.characters.push(x.character);w.sim.actors[x.character.id]=x.actor;}
+ save();render();$('templateStatus').textContent='Template imported locally. No model calls made.';
+}catch(e){$('templateStatus').textContent=e.message;}};
 
 $('export').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='dimension-letters-local.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};render();save();

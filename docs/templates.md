@@ -1,0 +1,17 @@
+# World and character templates v1
+
+Templates are portable fictional design files, not backups. They are plain JSON, independent of the original application's private data and the worker snapshot format. The repository includes an original [Harbor Workshop](../templates/harbor-workshop.json) example under the repository MIT license.
+
+## Browser workflow
+Open World and character templates. Save a shared world premise or a selected character's general style. Select World or Character, optionally supply attribution and a license, then prepare an export preview. Inspect or edit the JSON and explicitly download it. To reuse a template, load a JSON file or paste its content into the preview, then import. World imports create a new world, character imports add one character to the current world. No upload, model request or marketplace is involved. License metadata is descriptive, not a license grant by the software; only distribute material you own or have permission to share.
+
+## Schema 1
+A world template contains schema:1, kind:"world", metadata (title, author, license, description), world (name, premise), characters (key, name, description, style, routine), pairs (a,b), and directional relationships (from,to,note). Character templates use kind:"character", metadata and exactly one character, with no world or relationship fields. Local keys use c1, c2 and so on. Routine windows use integer UTC minutes 0–1439, start and end differ, state is available/busy/asleep, label is text. Overnight windows are supported; overlap is rejected. World templates support up to 50 characters, 200 pairs and 400 directed notes. Unknown fields, duplicate identifiers, dangling references, invalid schedules and unsupported versions are rejected. The text parser limits input to 512 Ki UTF-16 code units; browser file selection also limits bytes to 512 KiB.
+
+## What is carried forward
+Only selected design fields are constructed on export: world name and shared premise, character profile and general style, fixed routines, pair membership and directed relationship notes. No original runtime IDs, messages, private memories, learned examples, author feedback, daily plans, recurrence history, events, jobs, clock state, plugin configuration or credentials are copied as fields. However, design text can itself contain sensitive information; the preview is essential. This is an allowlist, not automatic redaction or a guarantee of safe content.
+
+World imports allocate new IDs, remap pair and directional references, create empty message and job collections and start paused with all actors disabled. Character imports allocate a new ID and add a disabled actor with its routine. No imported template schedules an automatic model request. To activate simulation, explicitly configure actors and resume the world. Premise is shared fictional context, not evidence of actual events; style is selected-character guidance. Both enter the existing scoped model context when the user requests a model turn and are subject to the existing confirmation.
+
+## Limits
+No in-place merge, public gallery, network download, executable content, semantic redaction, migration from future schema versions, or enforcement of third-party licenses. Browser storage is plaintext. Tests cover format validation, roundtrip isolation, ID remapping, paused imports and context integration; real-provider and comprehensive browser testing remain outstanding.

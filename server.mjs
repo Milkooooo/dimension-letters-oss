@@ -14,18 +14,19 @@ const model=process.env.DL_MODEL;
 const endpoint=new URL(process.env.DL_API_URL||'https://api.openai.com/v1/chat/completions');
 if(!['mock','compatible'].includes(provider))throw Error('Invalid DL_PROVIDER');
 if(provider==='compatible'&&(!model||(!['https:'].includes(endpoint.protocol)&&!(endpoint.protocol==='http:'&&['localhost','127.0.0.1','[::1]'].includes(endpoint.hostname)))||endpoint.username||endpoint.password||endpoint.hash))throw Error('Set DL_MODEL and a valid HTTPS or loopback HTTP endpoint');
-const assets={'/':'index.html','/index.html':'index.html','/app.mjs':'app.mjs','/core.mjs':'core.mjs','/engine.mjs':'engine.mjs','/language.mjs':'language.mjs','/feedback.mjs':'feedback.mjs','/simulation.mjs':'simulation.mjs','/planning.mjs':'planning.mjs','/social.mjs':'social.mjs','/style.css':'style.css'};
+const assets={'/':'index.html','/index.html':'index.html','/app.mjs':'app.mjs','/core.mjs':'core.mjs','/engine.mjs':'engine.mjs','/language.mjs':'language.mjs','/feedback.mjs':'feedback.mjs','/simulation.mjs':'simulation.mjs','/planning.mjs':'planning.mjs','/social.mjs':'social.mjs','/templates.mjs':'templates.mjs','/style.css':'style.css'};
 const types={html:'text/html; charset=utf-8',mjs:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8'};
 function json(res,code,body){res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(body));}
 async function body(req){let size=0;const chunks=[];for await(const chunk of req){size+=chunk.length;if(size>512*1024)throw Error('Request too large');chunks.push(chunk);}return JSON.parse(Buffer.concat(chunks).toString('utf8'));}
 function safeContext(x){
  const valid=(s,n)=>typeof s==='string'&&s.length<=n;
  if(!x||!valid(x.world,4000)||!x.character||!valid(x.character.name,4000)||!valid(x.character.description,4000)||!['group','private'].includes(x.room)||!Array.isArray(x.memories)||x.memories.length>12||!x.memories.every(s=>valid(s,1000))||!Array.isArray(x.history)||x.history.length>20||!x.history.every(m=>m&&valid(m.speaker,4000)&&valid(m.text,4000)))throw Error('Invalid context');
+ if(x.premise!==undefined&&!valid(x.premise,4000)||x.character.style!==undefined&&!valid(x.character.style,1000))throw Error('Invalid setting or style');
  let simulation;
  if(x.simulation!==undefined){const t=x.simulation;if(!t||!valid(t.worldTime,40)||!valid(t.occurredAt,40)||!valid(t.activity,100)||!valid(t.publicEvent,500)||!['world','group-message','personal-opportunity'].includes(t.trigger)||!Number.isFinite(Date.parse(t.worldTime))||!Number.isFinite(Date.parse(t.occurredAt))||Date.parse(t.occurredAt)>Date.parse(t.worldTime))throw Error('Invalid simulation context');simulation={worldTime:t.worldTime,occurredAt:t.occurredAt,activity:t.activity,publicEvent:t.publicEvent,trigger:t.trigger};}
  let social;
  if(x.social!==undefined){if(x.room!=='private'||!x.social||!valid(x.social.recipient,4000)||!valid(x.social.relationship,500))throw Error('Invalid social context');social={recipient:x.social.recipient,relationship:x.social.relationship};}
- return {...(social?{social}:{}),...(simulation?{simulation}:{}),world:x.world,character:{name:x.character.name,description:x.character.description},room:x.room,examples:validateExamples(x.examples??[]),memories:x.memories,history:x.history.map(m=>({speaker:m.speaker,text:m.text}))};
+ return {...(social?{social}:{}),...(simulation?{simulation}:{}),world:x.world,...(x.premise?{premise:x.premise}:{}),character:{name:x.character.name,description:x.character.description,...(x.character.style?{style:x.character.style}:{})},room:x.room,examples:validateExamples(x.examples??[]),memories:x.memories,history:x.history.map(m=>({speaker:m.speaker,text:m.text}))};
 }
 let busy=false;
 const server=http.createServer(async(req,res)=>{
@@ -51,4 +52,4 @@ const server=http.createServer(async(req,res)=>{
  if(req.method!=='GET'||!Object.hasOwn(assets,req.url))return json(res,404,{error:'Not found'});
  try{const file=assets[req.url];res.writeHead(200,{'Content-Type':types[file.split('.').at(-1)],'Cache-Control':'no-store'});res.end(await readFile(new URL(file,import.meta.url)));}catch{res.end();}
 });
-server.listen(port,host,()=>console.log('Dimension Letters OSS 0.4.0 at '+origin+' ('+provider+')'));
+server.listen(port,host,()=>console.log('Dimension Letters OSS 0.4.1 at '+origin+' ('+provider+')'));

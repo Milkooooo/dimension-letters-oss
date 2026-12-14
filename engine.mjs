@@ -14,7 +14,7 @@ export function contextFor(world,characterId,room){
  const c=world.characters.find(c=>c.id===characterId);
  if(!c||!canSpeak(world,characterId,room))throw Error("Invalid conversation scope");
  const history=world.messages.filter(m=>m.room===room).slice(-20).map(m=>({speaker:m.sender==="user"?"User":world.characters.find(c=>c.id===m.sender)?.name||"Unknown",text:m.text}));
- return {world:world.name,character:{name:c.name,description:c.description},room:room==="group"?"group":"private",...(pairFor(world,room)?{social:relationshipContext(world,characterId,room)}:{}),memories:(world.memories||[]).filter(m=>m.characterId===characterId&&m.room===room).slice(-12).map(m=>m.text),history};
+ return {world:world.name,...(world.premise?{premise:world.premise}:{}),character:{name:c.name,description:c.description,...(c.style?{style:c.style}:{})},room:room==="group"?"group":"private",...(pairFor(world,room)?{social:relationshipContext(world,characterId,room)}:{}),memories:(world.memories||[]).filter(m=>m.characterId===characterId&&m.room===room).slice(-12).map(m=>m.text),history};
 }
 
 export function validateDecision(value){
