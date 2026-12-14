@@ -12,3 +12,6 @@ benchmark-results*/
 .env
 .env.*
 !.env.example
+
+node_modules/
+browser-results/

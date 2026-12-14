@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.1
+- Introduce responsive English chat workspace with world library and author studio.
+- Add local sample-world onboarding, scoped in-memory chat drafts and observation notice.
+
 ## 0.5.0
 - Harden explicit model request acknowledgement and keep browser mock turns local.
 - Canonicalize template pair serialization and reject duplicate/reserved identity keys.

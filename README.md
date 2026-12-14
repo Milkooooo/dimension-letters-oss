@@ -1,4 +1,4 @@
-# Dimension Letters OSS · v0.5.0
+# Dimension Letters OSS · v0.5.1
 
 An independent, local-first character messaging and interactive storytelling prototype. No private application code, data, accounts, assets or database are included.
 
@@ -49,7 +49,7 @@ Node.js 22+ is required for the local server and tests.
 ```sh
 node server.mjs
 ```
-Open **http://127.0.0.1:8000** (not localhost). Create a character, select a chat, send a message, optionally add memories, then click the character decision button. Default mock mode makes no AI requests.
+Open **http://127.0.0.1:8000** (not localhost). Explore the bundled Harbor Workshop sample or create a character, send a message, then select a character and run a turn. The responsive English workspace separates chat, world management and author tools. See [browser workspace](docs/browser-workspace.md). Default mock mode makes no AI requests.
 
 ### Optional AI provider
 Set environment variables on the local server, never in browser code or committed files. Example for a POSIX shell:

@@ -1,5 +1,5 @@
 // Public ESM entry point. Experimental API during the 0.x series.
-export const SDK_VERSION = '0.5.0';
+export const SDK_VERSION = '0.5.1';
 export {createWorld,addCharacter,addMessage} from '../core.mjs';
 export {remember,forget,contextFor} from '../engine.mjs';
 export {addExample,removeExample,selectExamples,validateTurn} from '../language.mjs';

@@ -22,10 +22,10 @@ export function addMessage(world, sender, text, room = 'group', now = new Date()
 export function demoReply(world, characterId, room) {
   const c = world.characters.find(x => x.id === characterId);
   if (!c) throw new Error('Unknown character.');
-  return addMessage(world, c.id, '【本地演示 / Local demo】 ' + c.name + ' 已收到消息。', room);
+  return addMessage(world, c.id, '[Local demo] ' + c.name + ' received the message.', room);
 }
 export function initialState() {
-  const world = createWorld('星港档案馆 / Starport Archive');
+  const world = createWorld('Starport Archive');
   addCharacter(world, 'Lin', 'A fictional archivist.');
   addCharacter(world, 'Nova', 'A fictional navigator.');
   return {worlds:[world], active:world.id};
