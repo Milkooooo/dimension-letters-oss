@@ -1,35 +1,48 @@
-# Dimension Letters OSS
+# Dimension Letters OSS · v0.2.0
 
-A small, independent local-first prototype for fictional character messaging and multi-world organization. This implementation is newly written and does not include private application code, data, accounts, assets, or backend. No compatibility with any private application is claimed.
+An independent, local-first character messaging and interactive storytelling prototype. No private application code, data, accounts, assets or database are included.
 
 ## Features
-- Multiple isolated worlds and user-defined fictional characters
-- Group and individual conversations
-- Browser-local persistence and JSON export
-- Explicitly labeled deterministic demo replies (not AI-generated)
-- No dependencies, API keys, analytics, remote assets, or database connection
+- Separate worlds, fictional character profiles, group and private chats.
+- Browser-local persistence and JSON export.
+- Editable-by-delete/re-add, user-curated long-term memories isolated by character and conversation. Up to 100 per scope; the latest 12 are retrieved with the latest 20 messages.
+- Character decision engine: reply or remain silent. A model prompt encourages natural character behavior rather than mandatory replies. Consistency is a goal, not a guarantee.
+- Deterministic offline mock mode and optional server-side Chat Completions-compatible provider. No dependency packages.
 
-## Run
-Requires a modern browser and Python 3 (for serving the files). From this directory:
-
-```sh
-python3 -m http.server 8000 --bind 127.0.0.1
-```
-
-Open http://127.0.0.1:8000. To run the core unit tests using Node.js 22 or later:
+## Quick start / 快速开始
+Node.js 22+ is required for the local server and tests.
 
 ```sh
-node --test core.test.mjs
+node server.mjs
+```
+Open **http://127.0.0.1:8000** (not localhost). Create a character, select a chat, send a message, optionally add memories, then click Generate character decision (生成角色决策). Default mock mode makes no AI requests.
+
+### Optional AI provider
+Set environment variables on the local server, never in browser code or committed files. Example for a POSIX shell:
+
+```sh
+export DL_PROVIDER=compatible
+export DL_MODEL=your-supported-model
+export DL_API_URL=https://api.openai.com/v1/chat/completions
+# Set DL_API_KEY securely in the server environment if required.
+node server.mjs
 ```
 
-## Security and privacy
-Data is stored in browser localStorage, not encrypted. Do not use for confidential material. Exported JSON is plain text. Clear the site's browser storage to delete local data. There is no account authentication, multi-device sync, AI integration, or server-side access control in this prototype. Do not connect it to an existing production database.
+The provider must support Chat Completions with JSON object response mode; see [API reference](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create). A compatible local HTTP server on loopback is also supported. Actual provider interoperability depends on the model. API usage may incur costs, separate from ChatGPT subscriptions. No paid service or API key is required in mock mode.
 
-## Roadmap (not implemented)
-Provider-independent AI adapters with server-side key handling, authenticated storage and isolation tests, configurable schedules, import validation, and accessibility testing.
+## Tests
+```sh
+node --test
+```
+
+## Privacy and deployment limitations
+The server binds to loopback only, checks Host and Origin on model requests, serves an explicit static file allowlist, and does not persist API keys or conversation data. Browser storage and JSON exports are unencrypted. Remote mode sends the selected character profile, world name, current conversation history and scoped memories to the configured model provider; review its retention policy. A confirmation is required before each remote-mode generation. Memory isolation is implemented in the client and is not a server-side authorization boundary. This is a single-user local tool, not a public hosted service. Do not expose the server to the internet or use it for confidential data. Model outputs are untrusted and rendered as text.
+
+## Status
+Early-stage prototype. Manual memory entry and manually triggered reply decisions are implemented. Automatic memory extraction, semantic retrieval, multi-agent scheduling, autonomous time progression, authentication and encrypted storage are not implemented. Live-provider and comprehensive browser testing remain outstanding.
 
 ## Contributing
-Please report reproducible bugs and propose narrowly scoped improvements. Do not include secrets, real user messages, or private datasets in issues or pull requests.
+Report reproducible bugs or propose improvements. Never include private messages, credentials or datasets in issues and PRs.
 
 ## License
 MIT. See [LICENSE](LICENSE).

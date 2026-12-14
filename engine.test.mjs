@@ -1,0 +1,10 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {remember,forget,contextFor,validateDecision,mockDecision,promptFor} from './engine.mjs';
+const fixture=()=>({name:'Demo',characters:[{id:'a',name:'A',description:'Archivist'},{id:'b',name:'B',description:'Navigator'}],messages:[{room:'a',sender:'user',text:'private secret'},{room:'group',sender:'user',text:'hello'}]});
+test('private history and memory do not reach group',()=>{const w=fixture();remember(w,'a','a','private memory','m');assert(!JSON.stringify(contextFor(w,'a','group')).includes('private'));});
+test('character memories remain scoped',()=>{const w=fixture();remember(w,'b','group','other','m');assert.deepEqual(contextFor(w,'a','group').memories,[]);});
+test('private context excludes group and other characters',()=>{const w=fixture();remember(w,'a','a','private','m');assert.deepEqual(contextFor(w,'a','a').memories,['private']);assert.equal(contextFor(w,'a','a').history.length,1);assert.throws(()=>contextFor(w,'b','a'));});
+test('forget removes only matching scope',()=>{const w=fixture();remember(w,'a','group','keep','m');forget(w,'b','group','m');assert.equal(w.memories.length,1);forget(w,'a','group','m');assert.equal(w.memories.length,0);});
+test('invalid memory scopes rejected',()=>{const w=fixture();assert.throws(()=>remember(w,'a','b','x'));assert.throws(()=>remember(w,'a','group',' '));});
+test('decision validation and silence',()=>{assert.deepEqual(validateDecision({action:'silent',text:'ignored'}),{action:'silent',text:''});assert.throws(()=>validateDecision({action:'reply',text:''}));assert.throws(()=>validateDecision({action:'other',text:'x'}));});
+test('mock replies only after user message',()=>{const c=contextFor(fixture(),'a','group');assert.equal(mockDecision(c).action,'reply');assert.equal(mockDecision({...c,history:[]}).action,'silent');});
+test('prompt uses scoped context and JSON instructions',()=>{const c=contextFor(fixture(),'a','group');assert.equal(promptFor(c)[1].content,JSON.stringify(c));assert.match(promptFor(c)[0].content,/JSON/);});
