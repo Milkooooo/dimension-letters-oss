@@ -4,6 +4,7 @@ import {addExample,removeExample,selectExamples,validateTurn,mockTurn} from './l
 import {recordFeedback,feedbackExamples,clearFeedback} from './feedback.mjs';
 import {simInit,actorConfig,availability,setClock,advanceClock,addEvent,onGroupMessage,takeJob,finishJob,recoverJobs,clearFinished,simulationContext} from './simulation.mjs';
 import {dayKey,dayMinute,planning,planSettings,draftDay,getDay,applyDay,validateBlocks,addRecurrence,disableRecurrence,refreshPlanning} from './planning.mjs';
+import {social,pairFor,openPair,canSpeak,setRelationship,relationshipContext,setRoute,routeOpportunity} from './social.mjs';
 const $=id=>document.getElementById(id); let state; let room='group'; let pending=false; let mode='offline'; let reviewEnabled=true; let providerReady=false; let simRunning=false; let planningBusy=false; let planDraft=null;
 try { state=JSON.parse(localStorage.getItem(STORAGE_KEY)) || initialState(); if(!Array.isArray(state.worlds)||!state.worlds.length||!state.worlds.every(w=>Array.isArray(w.characters)&&Array.isArray(w.messages))) state=initialState(); } catch {state=initialState();}
 for(const w of state.worlds)if(w.sim)recoverJobs(w);
@@ -11,10 +12,10 @@ const current=()=>state.worlds.find(w=>w.id===state.active)||state.worlds[0];
 const save=()=>{try{localStorage.setItem(STORAGE_KEY,JSON.stringify(state));$('status').textContent='已保存在本地';}catch{$('status').textContent='无法保存，建议导出数据。';}};
 function opt(select,value,label){const o=document.createElement('option');o.value=value;o.textContent=label;select.append(o);}
 function render(){const selected=$('replychar').value;const w=current(); state.active=w.id; $('world').replaceChildren();state.worlds.forEach(x=>opt($('world'),x.id,x.name));$('world').value=w.id;
- $('room').replaceChildren();opt($('room'),'group','群聊 / Group');w.characters.forEach(c=>opt($('room'),c.id,c.name+' · 私聊'));if(room!=='group'&&!w.characters.some(c=>c.id===room))room='group';$('room').value=room;
- $('characters').replaceChildren();$('replychar').replaceChildren();for(const c of w.characters){const p=document.createElement('p');p.textContent=c.name+' · '+c.description;$('characters').append(p);if(room==='group'||room===c.id)opt($('replychar'),c.id,c.name);}
+ $('room').replaceChildren();opt($('room'),'group','群聊 / Group');w.characters.forEach(c=>opt($('room'),c.id,c.name+' · 私聊'));for(const p of social(w).pairs){opt($('room'),p.id,p.members.map(id=>w.characters.find(c=>c.id===id)?.name||'?').join(' ↔ ')+' · 作者观察室');}if(room!=='group'&&!w.characters.some(c=>c.id===room)&&!pairFor(w,room))room='group';$('room').value=room;
+ $('characters').replaceChildren();$('replychar').replaceChildren();for(const c of w.characters){const p=document.createElement('p');p.textContent=c.name+' · '+c.description;$('characters').append(p);if(canSpeak(w,c.id,room))opt($('replychar'),c.id,c.name);}
  if([...$('replychar').options].some(o=>o.value===selected))$('replychar').value=selected;
- $('reply').disabled=pending||!$('replychar').options.length;$('messages').replaceChildren();for(const m of w.messages.filter(m=>m.room===room)){const el=document.createElement('article');el.className=m.sender==='user'?'mine':'';const meta=document.createElement('small');meta.textContent=(m.sender==='user'?'你 / You':w.characters.find(c=>c.id===m.sender)?.name||'Unknown')+' · '+new Date(m.time).toLocaleTimeString();const content=document.createElement('div');content.textContent=m.text;el.append(meta,content);$('messages').append(el);}$('messages').scrollTop=$('messages').scrollHeight;renderMemories();renderExamples();renderFeedback();renderSimulation();}
+ $('send').hidden=!!pairFor(w,room);$('reply').disabled=pending||!$('replychar').options.length;$('messages').replaceChildren();for(const m of w.messages.filter(m=>m.room===room)){const el=document.createElement('article');el.className=m.sender==='user'?'mine':'';const meta=document.createElement('small');meta.textContent=(m.sender==='user'?'你 / You':w.characters.find(c=>c.id===m.sender)?.name||'Unknown')+' · '+new Date(m.time).toLocaleTimeString();const content=document.createElement('div');content.textContent=m.text;el.append(meta,content);$('messages').append(el);}$('messages').scrollTop=$('messages').scrollHeight;renderMemories();renderExamples();renderFeedback();renderSimulation();renderSocial();}
 function perform(fn){try{fn();save();render();}catch(e){$('status').textContent=e.message;}}
 $('world').onchange=()=>perform(()=>{state.active=$('world').value;room='group';});$('room').onchange=()=>{room=$('room').value;render();};
 $('newworld').onsubmit=e=>{e.preventDefault();perform(()=>{const w=createWorld($('worldname').value);state.worlds.push(w);state.active=w.id;room='group';e.target.reset();});};
@@ -95,18 +96,18 @@ async function runSimulation(automatic=false){
  if(mode==='compatible'&&!confirm('Run at most two character decisions (up to four model requests). Public events and selected character context will be sent to the configured provider and may incur charges.'))return;
  simRunning=true;$('simtick').disabled=true;$('reply').disabled=true;
  try{
-  advanceClock(w);refreshPlanning(w,(data,id)=>addEvent(w,data,id));save();
+  advanceClock(w);refreshPlanning(w,(data,id)=>addEvent(w,routeOpportunity(w,data),id));save();
   for(let i=0;i<2;i++){
    if(current()!==w||s.paused||document.hidden)break;
    const task=takeJob(w);if(!task){save();break;}save();
-   const id=task.job.actorId,source=languageContext(w,id,'group'),snapshot=JSON.stringify(source),ctx=simulationContext(source,task);
+   const id=task.job.actorId,target=task.job.room,source=languageContext(w,id,target),snapshot=JSON.stringify(source),ctx=simulationContext(source,task);
    try{
     let turn;
     if(mode==='offline'||mode==='mock'){turn=task.event.kind==='personal-opportunity'?{action:'silent',bubbles:[]}:task.event.kind==='world'?{action:'reply',bubbles:['【Mock / 模拟】'+source.character.name+' 看到了公开事项。']}:mockTurn(ctx);}
     else{const r=await fetch('/api/reply',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(ctx)});const data=await r.json();if(!r.ok)throw Error(data.error||'Request failed');turn=validateTurn(data);}
-    if(current()!==w||s.paused||document.hidden||availability(w,id).state!=='available'||availability(w,id).label!==task.activity||JSON.stringify(languageContext(w,id,'group'))!==snapshot||s.now!==task.worldTime){finishJob(w,task.job.id,'stale');save();continue;}
+    if(current()!==w||s.paused||document.hidden||availability(w,id).state!=='available'||availability(w,id).label!==task.activity||JSON.stringify(languageContext(w,id,target))!==snapshot||s.now!==task.worldTime){finishJob(w,task.job.id,'stale');save();continue;}
     if(finishJob(w,task.job.id,turn.action==='reply'?'spoken':'silent')&&turn.action==='reply'){
-     for(const bubble of turn.bubbles){const m=addMessage(w,id,bubble,'group');m.source=mode==='compatible'?'model':'mock';m.worldTime=new Date(task.worldTime).toISOString();m.simEventId=task.event.id;}
+     for(const bubble of turn.bubbles){const m=addMessage(w,id,bubble,target);m.source=mode==='compatible'?'model':'mock';m.worldTime=new Date(task.worldTime).toISOString();m.simEventId=task.event.id;}
     }
    }catch(e){finishJob(w,task.job.id,'failed');$('status').textContent=e.message;}
    save();render();
@@ -144,5 +145,25 @@ $('repeatForm').onsubmit=e=>{e.preventDefault();perform(()=>{const w=current();a
 
 $('simtick').onclick=()=>runSimulation(false);
 setInterval(()=>{if($('simauto').checked&&!document.hidden&&mode!=='compatible'&&simInit(current()).mode==='real')runSimulation(true);},30000);
+
+
+function renderSocial(){
+ const w=current(),s=social(w),a=$('socialFrom'),b=$('socialTo'),pa=a.value,pb=b.value;
+ for(const sel of [a,b]){sel.replaceChildren();w.characters.forEach(c=>opt(sel,c.id,c.name));}
+ if([...a.options].some(o=>o.value===pa))a.value=pa;if([...b.options].some(o=>o.value===pb))b.value=pb;else if(b.options.length>1)b.selectedIndex=1;
+ renderRelationship();
+ const list=$('pairList');list.replaceChildren();
+ for(const p of s.pairs){const button=document.createElement('button');button.type='button';button.textContent=p.members.map(id=>w.characters.find(c=>c.id===id)?.name||'?').join(' ↔ ');button.onclick=()=>{room=p.id;render();};list.append(button);}
+}
+function renderRelationship(){
+ const w=current(),from=$('socialFrom').value,to=$('socialTo').value;
+ $('relationshipNote').value=(social(w).relationships||[]).find(r=>r.from===from&&r.to===to)?.note||'';
+ const route=(social(w).routes||[]).find(r=>r.actorId===from)?.room;
+ $('routeNote').textContent='当前自主目标：'+(route?(pairFor(w,route)?.members.filter(id=>id!==from).map(id=>w.characters.find(c=>c.id===id)?.name).join('')||'无效'):'群聊');
+}
+$('socialFrom').onchange=renderRelationship;$('socialTo').onchange=renderRelationship;
+$('relationshipForm').onsubmit=e=>{e.preventDefault();perform(()=>{const w=current(),a=$('socialFrom').value,b=$('socialTo').value;openPair(w,a,b);setRelationship(w,a,b,$('relationshipNote').value);});};
+$('routePair').onclick=()=>perform(()=>{const w=current(),a=$('socialFrom').value,b=$('socialTo').value;setRoute(w,a,openPair(w,a,b).id);});
+$('routeGroup').onclick=()=>perform(()=>setRoute(current(),$('socialFrom').value,'group'));
 
 $('export').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='dimension-letters-local.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};render();save();

@@ -1,6 +1,14 @@
-# Dimension Letters OSS · v0.3.1
+# Dimension Letters OSS · v0.3.2
 
 An independent, local-first character messaging and interactive storytelling prototype. No private application code, data, accounts, assets or database are included.
+
+## Project background / 项目沿革
+
+Dimension Letters began as the author's privately used interactive storytelling and character-messaging project before this public repository was opened. The original private GitHub repository was created on 28 November 2026; the independent public OSS repository was opened on 14 December 2026. These are repository dates, not a claim about the exact start of development.
+
+This public edition is an incremental, independently written reimplementation of general mechanisms developed through the earlier personal project, including character-specific language calibration, author feedback, world clocks, schedules and fictional social interactions. Features are being adapted and documented in stages rather than publishing the original private application wholesale. The original private codebase, personal conversations, character datasets, assets and backend remain outside this repository. The public edition does not claim the private project's prior commits, usage or community history as its own open-source activity.
+
+本项目源于作者此前自用的次元来信项目。公开版于 2026 年 12 月 14 日建立独立仓库，以重新实现与逐步移植通用机制的方式持续建设，原版私有仓库创建于 2026 年 11 月 28 日。两者的代码、数据与提交历史相互独立。公开版仍处于实验性开发阶段，具体已实现能力以本仓库代码、测试和变更日志为准。
 
 ## Features
 - Separate worlds, fictional character profiles, group and private chats.
@@ -18,6 +26,8 @@ An independent, local-first character messaging and interactive storytelling pro
 - Experimental world simulation: independent clocks, opt-in actor schedules, public events, bounded multi-actor decision queue and stale-response checks. See [simulation design](docs/world-simulation.md).
 
 - Daily planning and dynamic events: opt-in routine-based daily plans, author-approved AI proposals, future-only revisions, private actor opportunities and recurring public items. See [planning design](docs/daily-planning.md).
+
+- Fictional social network: directed relationships, isolated character-to-character private rooms, author observation and optional private routing of personal opportunities. See [social network design](docs/social-network.md).
 
 ## Quick start / 快速开始
 Node.js 22+ is required for the local server and tests.

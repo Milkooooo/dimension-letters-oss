@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.2
+- Add directed fictional relationships, pair private conversations and local author observation.
+- Scope memory, examples and feedback to participant rooms; route optional personal opportunities to private pairs.
+- Add social regression tests and documented project history.
+
 ## 0.3.1
 - Add opt-in daily routine planning, future-only revisions and explicit AI proposals.
 - Add personal opportunities and recurring public event scheduling with deduplication.

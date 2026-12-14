@@ -1,5 +1,6 @@
+import {canSpeak} from './social.mjs';
 export function recordFeedback(world,characterId,room,messageId,input,id=crypto.randomUUID(),now=new Date().toISOString()){
- if(!world.characters.some(c=>c.id===characterId)||!(room==="group"||room===characterId))throw Error("Invalid feedback scope");
+ if(!world.characters.some(c=>c.id===characterId)||!canSpeak(world,characterId,room))throw Error("Invalid feedback scope");
  const message=world.messages.find(m=>m.id===messageId&&m.room===room&&m.sender===characterId);
  if(!message)throw Error("Unknown character message in this scope");
  if(!["approve","revise","reject"].includes(input.action))throw Error("Invalid feedback action");

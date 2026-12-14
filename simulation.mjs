@@ -1,3 +1,4 @@
+import {pairFor,canSpeak} from './social.mjs';
 import {plannedAvailability} from "./planning.mjs";
 
 export function simInit(world,now=Date.now()){
@@ -44,14 +45,15 @@ export function advanceClock(world,{wall=Date.now(),minutes=0}={}){
  return s.now;
 }
 
-export function addEvent(world,{text,due,kind="world",sourceId=null,actorId=null,recurrenceId=null},id=crypto.randomUUID()){
+export function addEvent(world,{text,due,kind="world",sourceId=null,actorId=null,recurrenceId=null,room="group"},id=crypto.randomUUID()){
  const s=simInit(world);
  if(typeof id!=="string"||!id||typeof text!=="string"||!text.trim()||text.length>500||!Number.isSafeInteger(due)||due<s.now||!["world","group-message","personal-opportunity"].includes(kind))throw Error("Invalid event");
+ if(room!=="group"&&(kind!=="personal-opportunity"||!pairFor(world,room)?.members.includes(actorId)))throw Error("Invalid private opportunity");
  if(kind==="personal-opportunity"&&(!actorId||!world.characters.some(c=>c.id===actorId)))throw Error("Invalid personal opportunity");
  if(kind==="group-message"&&(!sourceId||!world.messages.some(m=>m.id===sourceId&&m.sender==="user"&&m.room==="group")))throw Error("Invalid group source");
  if(s.events.some(e=>e.id===id||kind==="group-message"&&e.kind===kind&&e.sourceId===sourceId))return null;
  if(s.events.length>=500)throw Error("Event limit reached; clear finished events");
- const e={id,text:text.trim(),due,kind,sourceId,actorId,recurrenceId,status:"pending",createdAt:new Date().toISOString()};
+ const e={id,text:text.trim(),due,kind,sourceId,actorId,recurrenceId,room,status:"pending",createdAt:new Date().toISOString()};
  s.events.push(e);simLog(s,"event-created",id);return e;
 }
 
@@ -78,7 +80,7 @@ export function populateJobs(world){
   const offset=s.events.indexOf(e)%candidates.length;
   for(const id of [...candidates.slice(offset),...candidates.slice(0,offset)]){
    const key=JSON.stringify([e.id,id]);
-   if(!s.jobs.some(j=>j.id===key))s.jobs.push({id:key,eventId:e.id,actorId:id,room:"group",status:"pending",expires:e.due+2*3600000});
+   if(!s.jobs.some(j=>j.id===key))s.jobs.push({id:key,eventId:e.id,actorId:id,room:e.room||"group",status:"pending",expires:e.due+2*3600000});
   }
   e.status="processed";simLog(s,"event-processed",e.id);
  }
@@ -87,7 +89,7 @@ export function populateJobs(world){
 export function takeJob(world){
  const s=simInit(world);if(s.paused||s.jobs.some(j=>j.status==="running"))return null;
  populateJobs(world);
- const j=s.jobs.find(j=>j.status==="pending"&&availability(world,j.actorId).state==="available");
+ const j=s.jobs.find(j=>j.status==="pending"&&canSpeak(world,j.actorId,j.room)&&availability(world,j.actorId).state==="available");
  if(!j)return null;
  const e=s.events.find(e=>e.id===j.eventId);if(!e||e.status==="cancelled"){j.status="cancelled";return null;}
  j.status="running";simLog(s,"job-started",j.id);return {job:{...j},event:{...e},worldTime:s.now,activity:availability(world,j.actorId).label};

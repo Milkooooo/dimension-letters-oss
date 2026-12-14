@@ -1,3 +1,4 @@
+import {canSpeak} from './social.mjs';
 export const STORAGE_KEY = 'dimension-letters-oss:v1';
 export function createWorld(name, id = crypto.randomUUID()) {
   return {id, name: clean(name), characters: [], messages: []};
@@ -11,9 +12,7 @@ export function addCharacter(world, name, description, id = crypto.randomUUID())
   world.characters.push(character); return character;
 }
 export function addMessage(world, sender, text, room = 'group', now = new Date().toISOString(), id = crypto.randomUUID()) {
-  if (sender !== 'user' && !world.characters.some(c => c.id === sender)) throw new Error('Unknown sender.');
-  if (room !== 'group' && !world.characters.some(c => c.id === room)) throw new Error('Unknown room.');
-  if (room !== 'group' && sender !== 'user' && sender !== room) throw new Error('Wrong sender for private room.');
+  if (!canSpeak(world,sender,room)) throw new Error('Sender is not a member of this conversation.');
   const msg = {id, sender, text: clean(text), room, time: now};
   world.messages.push(msg); return msg;
 }
