@@ -9,7 +9,7 @@ This experimental milestone addresses reliability before adding new features. Ru
 - Static asset failures return an error instead of an empty successful response.
 
 ## Verification status
-Regression tests are provided for the fixes. A passing release should be based on actual Node and HTTP/browser runs, not just static inspection or stubbed model checks. Real-model interoperability, language quality, browser end-to-end testing, worker/browser synchronization and multi-user security remain outside the verified scope. No production-readiness or research efficacy claim is made.
+Regression tests are provided for the fixes, including local HTTP requests to a fake provider that count upstream invocations without using any real AI service. The repository includes a GitHub Actions workflow for Node.js 22 and 24; inspect actual workflow results before treating the checks as passed. A passing release should be based on actual Node and HTTP/browser runs, not just static inspection or stubbed model checks. Real-model interoperability, language quality, browser end-to-end testing, worker/browser synchronization and multi-user security remain outside the verified scope. No production-readiness or research efficacy claim is made.
 
 ## Maintainer workflow
 Use a small reproducible fictional example for every defect. Do not add personal chat history, private configuration, API credentials, or generated benchmark outputs. See [CONTRIBUTING](../CONTRIBUTING.md) and [SECURITY](../SECURITY.md).
