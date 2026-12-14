@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.0
+- Harden explicit model request acknowledgement and keep browser mock turns local.
+- Canonicalize template pair serialization and reject duplicate/reserved identity keys.
+- Add unified verification command, regression tests, contribution and security guidance.
+
 ## 0.4.2
 - Add public ESM SDK entry point and scoped, snapshot-based character turn API.
 - Add explicit provider callback contract, stale-input protection and runnable mock example.

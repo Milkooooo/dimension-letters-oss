@@ -8,11 +8,14 @@ function clean(value) {
   return value.trim();
 }
 export function addCharacter(world, name, description, id = crypto.randomUUID()) {
+  if(world.characters.length>=200)throw Error('Character limit reached');
+  if(typeof id!=='string'||!id||['user','group','constructor','prototype','__proto__'].includes(id)||world.characters.some(c=>c.id===id)||(world.social?.pairs||[]).some(p=>p.id===id))throw Error('Invalid or duplicate character ID');
   const character = {id, name: clean(name), description: clean(description)};
   world.characters.push(character); return character;
 }
 export function addMessage(world, sender, text, room = 'group', now = new Date().toISOString(), id = crypto.randomUUID()) {
   if (!canSpeak(world,sender,room)) throw new Error('Sender is not a member of this conversation.');
+  if(typeof id!=='string'||!id||world.messages.some(m=>m.id===id))throw Error('Invalid or duplicate message ID');
   const msg = {id, sender, text: clean(text), room, time: now};
   world.messages.push(msg); return msg;
 }

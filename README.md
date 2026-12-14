@@ -1,4 +1,4 @@
-# Dimension Letters OSS · v0.4.2
+# Dimension Letters OSS · v0.5.0
 
 An independent, local-first character messaging and interactive storytelling prototype. No private application code, data, accounts, assets or database are included.
 
@@ -79,10 +79,11 @@ Use the browser template panel to preview, import and export design-only JSON. S
 ## Developer SDK
 Run `npm run example:sdk` for a local end-to-end mock example. See [developer API](docs/sdk.md) for imports, provider callbacks and state ownership. The package is not published to npm.
 
-## Tests
+## Verification
 ```sh
-node --test
+npm run check
 ```
+Runs syntax checks, the Node test suite, SDK example and zero-cost benchmark smoke. See [quality and verification](docs/quality.md) for scope and outstanding work.
 
 ## Benchmark
 Run `npm run benchmark:smoke -- benchmark-results-smoke` for a zero-API-cost pipeline check. Real-model evaluation requires explicit opt-in; see [protocol and rubric](docs/benchmark.md). No measured naturalness improvements are claimed.
@@ -94,7 +95,7 @@ The server binds to loopback only, checks Host and Origin on model requests, ser
 Early-stage prototype. Manual memory entry and manually triggered reply decisions are implemented. Automatic memory extraction, semantic retrieval, live-model background scheduling and browser/worker synchronization, automatic model-generated daily plans, authentication and encrypted storage are not implemented. Live-provider and comprehensive browser testing remain outstanding. Language review is prompt-based; human-level naturalness is not guaranteed.
 
 ## Contributing
-Report reproducible bugs or propose improvements. Never include private messages, credentials or datasets in issues and PRs.
+See [CONTRIBUTING](CONTRIBUTING.md) for reproducible bug reports and development checks, and [SECURITY](SECURITY.md) for security reporting. Never include private messages, credentials or datasets in issues and PRs.
 
 ## License
 MIT. See [LICENSE](LICENSE).

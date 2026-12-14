@@ -1,4 +1,5 @@
 import http from 'node:http';
+import {requestPolicy} from './request-policy.mjs';
 import {readFile} from 'node:fs/promises';
 import {validateExamples,validateTurn,mockTurn,generateTurn} from './language.mjs';
 import {validateBlocks,planPrompt} from './planning.mjs';
@@ -34,7 +35,7 @@ const server=http.createServer(async(req,res)=>{
  if(req.headers.host!==host+':'+port)return json(res,403,{error:'Use '+origin});
  if(req.method==='GET'&&req.url==='/api/status')return json(res,200,{provider,reviewEnabled});
  if(req.method==='POST'&&['/api/reply','/api/plan'].includes(req.url)){
-  if(req.headers.origin!==origin||!/^application\/json(?:;|$)/i.test(req.headers['content-type']||''))return json(res,403,{error:'Same-origin JSON required'});
+  const denial=requestPolicy({provider,origin:req.headers.origin,expectedOrigin:origin,contentType:req.headers['content-type'],consent:req.headers['x-dl-model-consent']});if(denial)return json(res,denial.status,{error:denial.error});
   if(busy)return json(res,429,{error:'A reply is already running'});
   busy=true;
   try{
@@ -50,6 +51,6 @@ const server=http.createServer(async(req,res)=>{
   }catch{return json(res,502,{error:'Model reply unavailable or invalid'});}finally{busy=false;}
  }
  if(req.method!=='GET'||!Object.hasOwn(assets,req.url))return json(res,404,{error:'Not found'});
- try{const file=assets[req.url];res.writeHead(200,{'Content-Type':types[file.split('.').at(-1)],'Cache-Control':'no-store'});res.end(await readFile(new URL(file,import.meta.url)));}catch{res.end();}
+ try{const file=assets[req.url],data=await readFile(new URL(file,import.meta.url));res.writeHead(200,{'Content-Type':types[file.split('.').at(-1)],'Cache-Control':'no-store'});res.end(data);}catch{if(!res.headersSent)return json(res,500,{error:'Static asset unavailable'});res.end();}
 });
-server.listen(port,host,()=>console.log('Dimension Letters OSS 0.4.2 at '+origin+' ('+provider+')'));
+server.listen(port,host,()=>console.log('Dimension Letters OSS 0.5.0 at '+origin+' ('+provider+')'));

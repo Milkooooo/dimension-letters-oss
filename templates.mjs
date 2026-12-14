@@ -46,7 +46,7 @@ export function validateTemplate(input){
   exact(p,["a","b"]);
   if(p.a===p.b||!ids.has(p.a)||!ids.has(p.b))throw Error("Invalid pair");
   const key=[p.a,p.b].sort().join(":");if(keys.has(key))throw Error("Duplicate pair");keys.add(key);
-  return {a:p.a,b:p.b};
+  const [a,b]=[p.a,p.b].sort();return {a,b};
  });
  const directed=new Set();
  const relationships=list(input.relationships??[],400).map(r=>{

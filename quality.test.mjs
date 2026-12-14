@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {requestPolicy} from './request-policy.mjs';
+import {createWorld,addCharacter,addMessage} from './core.mjs';
+import {instantiateWorld,exportTemplate,validateTemplate} from './templates.mjs';
+const origin='http://127.0.0.1:8000';
+const base={provider:'compatible',origin,expectedOrigin:origin,contentType:'application/json'};
+test('paid route requires explicit acknowledgement and same origin',()=>{assert.equal(requestPolicy(base).status,403);assert.equal(requestPolicy({...base,consent:'confirmed'}),null);assert.equal(requestPolicy({...base,consent:'confirmed',origin:'https://example.invalid'}).status,403);assert.equal(requestPolicy({...base,consent:'confirmed',contentType:'text/plain'}).status,403);assert.equal(requestPolicy({...base,provider:'mock'}),null);});
+test('reserved and duplicate identity keys rejected before mutation',()=>{const w=createWorld('Test','w');addCharacter(w,'A','Fictional','a');for(const id of ['a','user','group','__proto__','constructor'])assert.throws(()=>addCharacter(w,'B','Fictional',id));assert.equal(w.characters.length,1);addMessage(w,'user','Hello','group','2026-01-01','m');assert.throws(()=>addMessage(w,'user','Duplicate','group','2026-01-01','m'));assert.equal(w.messages.length,1);});
+test('pair serialization is stable with reversed runtime ID order',async()=>{const t=JSON.parse(await readFile(new URL('templates/harbor-workshop.json',import.meta.url),'utf8'));const ids=['world','z','a','pair'];const w=instantiateWorld(t,{idFactory:()=>ids.shift()});assert.deepEqual(exportTemplate(w,{metadata:t.metadata}),validateTemplate(t));});

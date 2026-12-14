@@ -19,7 +19,7 @@ function render(){const selected=$('replychar').value;const w=current(); state.a
  $('send').hidden=!!pairFor(w,room);$('reply').disabled=pending||!$('replychar').options.length;$('messages').replaceChildren();for(const m of w.messages.filter(m=>m.room===room)){const el=document.createElement('article');el.className=m.sender==='user'?'mine':'';const meta=document.createElement('small');meta.textContent=(m.sender==='user'?'你 / You':w.characters.find(c=>c.id===m.sender)?.name||'Unknown')+' · '+new Date(m.time).toLocaleTimeString();const content=document.createElement('div');content.textContent=m.text;el.append(meta,content);$('messages').append(el);}$('messages').scrollTop=$('messages').scrollHeight;renderMemories();renderExamples();renderFeedback();renderSimulation();renderSocial();renderTemplateControls();}
 function perform(fn){try{fn();save();render();}catch(e){$('status').textContent=e.message;}}
 $('world').onchange=()=>perform(()=>{state.active=$('world').value;room='group';});$('room').onchange=()=>{room=$('room').value;render();};
-$('newworld').onsubmit=e=>{e.preventDefault();perform(()=>{const w=createWorld($('worldname').value);state.worlds.push(w);state.active=w.id;room='group';e.target.reset();});};
+$('newworld').onsubmit=e=>{e.preventDefault();perform(()=>{if(state.worlds.length>=50)throw Error('World limit reached');const w=createWorld($('worldname').value);state.worlds.push(w);state.active=w.id;room='group';e.target.reset();});};
 $('newchar').onsubmit=e=>{e.preventDefault();perform(()=>{addCharacter(current(),$('charname').value,$('description').value);e.target.reset();});};
 $('send').onsubmit=e=>{e.preventDefault();perform(()=>{const w=current();const m=addMessage(w,'user',$('message').value,room);if(w.sim){advanceClock(w);m.worldTime=new Date(w.sim.now).toISOString();if(room==='group')onGroupMessage(w,m);}e.target.reset();});};
 function renderMemories(){
@@ -55,14 +55,14 @@ $('exampleform').onsubmit=e=>{e.preventDefault();perform(()=>{addExample(current
 $('memoryform').onsubmit=e=>{e.preventDefault();perform(()=>{remember(current(),$('replychar').value,room,$('memorytext').value);e.target.reset();});};
 fetch('/api/status').then(r=>{if(!r.ok)throw Error();return r.json();}).then(x=>{mode=x.provider==='compatible'?'compatible':'mock';providerReady=true;reviewEnabled=x.reviewEnabled!==false;$('provider').textContent=mode==='compatible'?'远程/本地兼容模型已配置 · 请求可能产生费用并发送所选上下文':'模拟模式 · 不调用 AI';}).catch(()=>{providerReady=true;$('provider').textContent='离线模拟模式 · 启动 Node 服务以连接模型';});
 $('reply').onclick=async()=>{
- if(pending||simRunning||planningBusy)return;const w=current(),id=$('replychar').value,target=room;
+ if(!providerReady||pending||simRunning||planningBusy)return;const w=current(),id=$('replychar').value,target=room;
  let ctx;try{ctx=languageContext(w,id,target);}catch(e){$('status').textContent=e.message;return;}
  if(mode==='compatible'&&!confirm('Send selected character, messages, memories and style examples to the configured provider? '+(reviewEnabled?'Up to two model requests. ':'One model request. ')+'This may incur charges.'))return;
  pending=true;$('reply').disabled=true;$('status').textContent='生成决策…';
  try{
   let decision;
-  if(mode==='offline')decision=mockTurn(ctx);
-  else{const r=await fetch('/api/reply',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(ctx)});const data=await r.json();if(!r.ok)throw Error(data.error||'Request failed');decision=validateTurn(data);}
+  if(mode==='offline'||mode==='mock')decision=mockTurn(ctx);
+  else{const r=await fetch('/api/reply',{method:'POST',headers:{'Content-Type':'application/json','X-DL-Model-Consent':'confirmed'},body:JSON.stringify(ctx)});const data=await r.json();if(!r.ok)throw Error(data.error||'Request failed');decision=validateTurn(data);}
   if(current()!==w||room!==target||JSON.stringify(languageContext(w,id,target))!==JSON.stringify(ctx)){$('status').textContent='上下文已改变，忽略过期回复。';return;}
   if(decision.action==='reply'){for(const bubble of decision.bubbles){const m=addMessage(w,id,bubble,target);m.source=mode==='compatible'?'model':'mock';}save();render();}
   else $('status').textContent='角色选择暂时不回复。';
@@ -105,7 +105,7 @@ async function runSimulation(automatic=false){
    try{
     let turn;
     if(mode==='offline'||mode==='mock'){turn=task.event.kind==='personal-opportunity'?{action:'silent',bubbles:[]}:task.event.kind==='world'?{action:'reply',bubbles:['【Mock / 模拟】'+source.character.name+' 看到了公开事项。']}:mockTurn(ctx);}
-    else{const r=await fetch('/api/reply',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(ctx)});const data=await r.json();if(!r.ok)throw Error(data.error||'Request failed');turn=validateTurn(data);}
+    else{const r=await fetch('/api/reply',{method:'POST',headers:{'Content-Type':'application/json','X-DL-Model-Consent':'confirmed'},body:JSON.stringify(ctx)});const data=await r.json();if(!r.ok)throw Error(data.error||'Request failed');turn=validateTurn(data);}
     if(current()!==w||s.paused||document.hidden||availability(w,id).state!=='available'||availability(w,id).label!==task.activity||JSON.stringify(languageContext(w,id,target))!==snapshot||s.now!==task.worldTime){finishJob(w,task.job.id,'stale');save();continue;}
     if(finishJob(w,task.job.id,turn.action==='reply'?'spoken':'silent')&&turn.action==='reply'){
      for(const bubble of turn.bubbles){const m=addMessage(w,id,bubble,target);m.source=mode==='compatible'?'model':'mock';m.worldTime=new Date(task.worldTime).toISOString();m.simEventId=task.event.id;}
@@ -137,7 +137,7 @@ $('planai').onclick=async()=>{
  if(!confirm('Send selected fictional character profile and routine to configured model for one paid request? This produces a proposal only.'))return;
  advanceClock(w);const date=dayKey(w.sim.now),routine=JSON.stringify(cfg.windows),minute=dayMinute(w.sim.now);
  planningBusy=true;$('planai').disabled=true;
- try{const r=await fetch('/api/plan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:c.name,description:c.description,date,minute,routine:draftDay(cfg.windows).filter(b=>b.label!=='Unscheduled'&&!b.label.endsWith('(planned)'))})});const data=await r.json();if(!r.ok)throw Error(data.error||'Plan request failed');
+ try{const r=await fetch('/api/plan',{method:'POST',headers:{'Content-Type':'application/json','X-DL-Model-Consent':'confirmed'},body:JSON.stringify({name:c.name,description:c.description,date,minute,routine:draftDay(cfg.windows).filter(b=>b.label!=='Unscheduled'&&!b.label.endsWith('(planned)'))})});const data=await r.json();if(!r.ok)throw Error(data.error||'Plan request failed');
   if(current()!==w||$('simactor').value!==id||dayKey(w.sim.now)!==date||JSON.stringify(w.sim.actors[id]?.windows)!==routine)throw Error('Plan context changed');
   planDraft={worldId:w.id,actorId:id,date,blocks:validateBlocks(data.blocks)};$('status').textContent='提案已生成，请检查后应用';
  }catch(e){$('status').textContent=e.message;}finally{planningBusy=false;renderPlanning();}

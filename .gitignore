@@ -8,3 +8,7 @@ benchmark-results*/
 .dl-worker/
 *.lock/
 .*.tmp
+
+.env
+.env.*
+!.env.example
