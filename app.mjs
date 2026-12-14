@@ -1,14 +1,16 @@
 import {STORAGE_KEY,createWorld,addCharacter,addMessage,demoReply,initialState} from './core.mjs';
-import {remember,forget,contextFor,validateDecision,mockDecision} from './engine.mjs';
-const $=id=>document.getElementById(id); let state; let room='group'; let pending=false; let mode='offline';
+import {remember,forget,contextFor} from './engine.mjs';
+import {addExample,removeExample,selectExamples,validateTurn,mockTurn} from './language.mjs';
+const $=id=>document.getElementById(id); let state; let room='group'; let pending=false; let mode='offline'; let reviewEnabled=true;
 try { state=JSON.parse(localStorage.getItem(STORAGE_KEY)) || initialState(); if(!Array.isArray(state.worlds)||!state.worlds.length||!state.worlds.every(w=>Array.isArray(w.characters)&&Array.isArray(w.messages))) state=initialState(); } catch {state=initialState();}
 const current=()=>state.worlds.find(w=>w.id===state.active)||state.worlds[0];
 const save=()=>{try{localStorage.setItem(STORAGE_KEY,JSON.stringify(state));$('status').textContent='已保存在本地';}catch{$('status').textContent='无法保存，建议导出数据。';}};
 function opt(select,value,label){const o=document.createElement('option');o.value=value;o.textContent=label;select.append(o);}
-function render(){const w=current(); state.active=w.id; $('world').replaceChildren();state.worlds.forEach(x=>opt($('world'),x.id,x.name));$('world').value=w.id;
+function render(){const selected=$('replychar').value;const w=current(); state.active=w.id; $('world').replaceChildren();state.worlds.forEach(x=>opt($('world'),x.id,x.name));$('world').value=w.id;
  $('room').replaceChildren();opt($('room'),'group','群聊 / Group');w.characters.forEach(c=>opt($('room'),c.id,c.name+' · 私聊'));if(room!=='group'&&!w.characters.some(c=>c.id===room))room='group';$('room').value=room;
  $('characters').replaceChildren();$('replychar').replaceChildren();for(const c of w.characters){const p=document.createElement('p');p.textContent=c.name+' · '+c.description;$('characters').append(p);if(room==='group'||room===c.id)opt($('replychar'),c.id,c.name);}
- $('reply').disabled=pending||!$('replychar').options.length;$('messages').replaceChildren();for(const m of w.messages.filter(m=>m.room===room)){const el=document.createElement('article');el.className=m.sender==='user'?'mine':'';const meta=document.createElement('small');meta.textContent=(m.sender==='user'?'你 / You':w.characters.find(c=>c.id===m.sender)?.name||'Unknown')+' · '+new Date(m.time).toLocaleTimeString();const content=document.createElement('div');content.textContent=m.text;el.append(meta,content);$('messages').append(el);}$('messages').scrollTop=$('messages').scrollHeight;renderMemories();}
+ if([...$('replychar').options].some(o=>o.value===selected))$('replychar').value=selected;
+ $('reply').disabled=pending||!$('replychar').options.length;$('messages').replaceChildren();for(const m of w.messages.filter(m=>m.room===room)){const el=document.createElement('article');el.className=m.sender==='user'?'mine':'';const meta=document.createElement('small');meta.textContent=(m.sender==='user'?'你 / You':w.characters.find(c=>c.id===m.sender)?.name||'Unknown')+' · '+new Date(m.time).toLocaleTimeString();const content=document.createElement('div');content.textContent=m.text;el.append(meta,content);$('messages').append(el);}$('messages').scrollTop=$('messages').scrollHeight;renderMemories();renderExamples();}
 function perform(fn){try{fn();save();render();}catch(e){$('status').textContent=e.message;}}
 $('world').onchange=()=>perform(()=>{state.active=$('world').value;room='group';});$('room').onchange=()=>{room=$('room').value;render();};
 $('newworld').onsubmit=e=>{e.preventDefault();perform(()=>{const w=createWorld($('worldname').value);state.worlds.push(w);state.active=w.id;room='group';e.target.reset();});};
@@ -20,20 +22,28 @@ function renderMemories(){
   const p=document.createElement('p'),b=document.createElement('button');p.textContent=m.text+' ';b.textContent='删除';b.type='button';b.onclick=()=>perform(()=>forget(w,id,room,m.id));p.append(b);list.append(p);
  }
 }
-$('replychar').onchange=renderMemories;
+function renderExamples(){
+ const w=current(),id=$('replychar').value,target=room,list=$('examplelist');list.replaceChildren();
+ for(const e of (w.languageExamples||[]).filter(e=>e.characterId===id&&e.room===target)){
+  const p=document.createElement('p'),b=document.createElement('button');p.textContent=e.situation+' | '+e.before+' → '+e.after+' '+e.note+' ';b.textContent='删除';b.type='button';b.onclick=()=>perform(()=>removeExample(w,id,target,e.id));p.append(b);list.append(p);
+ }
+}
+function languageContext(w,id,target){const ctx=contextFor(w,id,target);return {...ctx,examples:selectExamples(w,id,target,ctx.history)};}
+$('replychar').onchange=()=>{renderMemories();renderExamples();};
+$('exampleform').onsubmit=e=>{e.preventDefault();perform(()=>{addExample(current(),$('replychar').value,room,{situation:$('situation').value,before:$('before').value,after:$('after').value,note:$('stylenote').value});e.target.reset();});};
 $('memoryform').onsubmit=e=>{e.preventDefault();perform(()=>{remember(current(),$('replychar').value,room,$('memorytext').value);e.target.reset();});};
-fetch('/api/status').then(r=>{if(!r.ok)throw Error();return r.json();}).then(x=>{mode=x.provider==='compatible'?'compatible':'mock';$('provider').textContent=mode==='compatible'?'远程/本地兼容模型已配置 · 请求可能产生费用并发送所选上下文':'模拟模式 · 不调用 AI';}).catch(()=>{$('provider').textContent='离线模拟模式 · 启动 Node 服务以连接模型';});
+fetch('/api/status').then(r=>{if(!r.ok)throw Error();return r.json();}).then(x=>{mode=x.provider==='compatible'?'compatible':'mock';reviewEnabled=x.reviewEnabled!==false;$('provider').textContent=mode==='compatible'?'远程/本地兼容模型已配置 · 请求可能产生费用并发送所选上下文':'模拟模式 · 不调用 AI';}).catch(()=>{$('provider').textContent='离线模拟模式 · 启动 Node 服务以连接模型';});
 $('reply').onclick=async()=>{
  if(pending)return;const w=current(),id=$('replychar').value,target=room;
- let ctx;try{ctx=contextFor(w,id,target);}catch(e){$('status').textContent=e.message;return;}
- if(mode==='compatible'&&!confirm('Send this character, recent messages and scoped memories to the configured model provider? This may incur charges.'))return;
+ let ctx;try{ctx=languageContext(w,id,target);}catch(e){$('status').textContent=e.message;return;}
+ if(mode==='compatible'&&!confirm('Send selected character, messages, memories and style examples to the configured provider? '+(reviewEnabled?'Up to two model requests. ':'One model request. ')+'This may incur charges.'))return;
  pending=true;$('reply').disabled=true;$('status').textContent='生成决策…';
  try{
   let decision;
-  if(mode==='offline')decision=mockDecision(ctx);
-  else{const r=await fetch('/api/reply',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(ctx)});const data=await r.json();if(!r.ok)throw Error(data.error||'Request failed');decision=validateDecision(data);}
-  if(current()!==w||room!==target||JSON.stringify(contextFor(w,id,target))!==JSON.stringify(ctx)){$('status').textContent='上下文已改变，忽略过期回复。';return;}
-  if(decision.action==='reply'){addMessage(w,id,decision.text,target);save();render();}
+  if(mode==='offline')decision=mockTurn(ctx);
+  else{const r=await fetch('/api/reply',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(ctx)});const data=await r.json();if(!r.ok)throw Error(data.error||'Request failed');decision=validateTurn(data);}
+  if(current()!==w||room!==target||JSON.stringify(languageContext(w,id,target))!==JSON.stringify(ctx)){$('status').textContent='上下文已改变，忽略过期回复。';return;}
+  if(decision.action==='reply'){for(const bubble of decision.bubbles)addMessage(w,id,bubble,target);save();render();}
   else $('status').textContent='角色选择暂时不回复。';
  }catch(e){$('status').textContent=e.message;}finally{pending=false;$('reply').disabled=!$('replychar').options.length;}
 };
