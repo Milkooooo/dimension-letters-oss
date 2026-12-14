@@ -83,7 +83,7 @@ Run `npm run example:sdk` for a local end-to-end mock example. See [developer AP
 ```sh
 npm run check
 ```
-Runs syntax checks, the Node test suite, SDK example and zero-cost benchmark smoke. See [quality and verification](docs/quality.md) for scope and outstanding work.
+Runs syntax checks, the Node test suite, SDK example and zero-cost benchmark smoke. GitHub Actions also runs a separate Chromium smoke test; see [browser test instructions](docs/browser-workspace.md). See [quality and verification](docs/quality.md) for scope and outstanding work.
 
 ## Benchmark
 Run `npm run benchmark:smoke -- benchmark-results-smoke` for a zero-API-cost pipeline check. Real-model evaluation requires explicit opt-in; see [protocol and rubric](docs/benchmark.md). No measured naturalness improvements are claimed.
@@ -92,7 +92,7 @@ Run `npm run benchmark:smoke -- benchmark-results-smoke` for a zero-API-cost pip
 The server binds to loopback only, checks Host and Origin on model requests, serves an explicit static file allowlist, and does not persist API keys or browser conversation data; the optional worker stores an explicitly exported copy locally. Browser storage and JSON exports are unencrypted. Remote mode sends the selected character profile, world name, current conversation history and scoped memories to the configured model provider; review its retention policy. A confirmation is required before each remote-mode generation. Selected style examples, including opted-in feedback, and public simulation context are sent with scoped context when used. Full feedback histories remain local and are included in local JSON exports. Speaking turns may use two model requests by default; set DL_LANGUAGE_REVIEW=0 to disable review. Memory isolation is implemented in the client and is not a server-side authorization boundary. This is a single-user local tool, not a public hosted service. Do not expose the server to the internet or use it for confidential data. Model outputs are untrusted and rendered as text.
 
 ## Status
-Early-stage prototype. Manual memory entry and manually triggered reply decisions are implemented. Automatic memory extraction, semantic retrieval, live-model background scheduling and browser/worker synchronization, automatic model-generated daily plans, authentication and encrypted storage are not implemented. Live-provider and comprehensive browser testing remain outstanding. Language review is prompt-based; human-level naturalness is not guaranteed.
+Early-stage prototype. Manual memory entry and manually triggered reply decisions are implemented. Automatic memory extraction, semantic retrieval, live-model background scheduling and browser/worker synchronization, automatic model-generated daily plans, authentication and encrypted storage are not implemented. Live-provider, comprehensive cross-browser and accessibility testing remain outstanding. Language review is prompt-based; human-level naturalness is not guaranteed.
 
 ## Contributing
 See [CONTRIBUTING](CONTRIBUTING.md) for reproducible bug reports and development checks, and [SECURITY](SECURITY.md) for security reporting. Never include private messages, credentials or datasets in issues and PRs.

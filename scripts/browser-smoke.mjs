@@ -1,0 +1,32 @@
+import {chromium} from 'playwright';
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {once} from 'node:events';
+import {setTimeout as delay} from 'node:timers/promises';
+import {mkdir} from 'node:fs/promises';
+const origin='http://127.0.0.1:8000';
+const env={...process.env,PORT:'8000',DL_PROVIDER:'mock'};for(const key of Object.keys(env))if(key.startsWith('DL_')&&key!=='DL_PROVIDER')delete env[key];
+const child=spawn(process.execPath,['server.mjs'],{env,stdio:'inherit'});
+let browser;
+try{
+ let ready=false;for(let i=0;i<100;i++){if(child.exitCode!==null)throw Error('Server exited');try{if((await fetch(origin+'/api/status')).ok){ready=true;break;}}catch{}await delay(50);}assert(ready,'Server did not start');
+ browser=await chromium.launch({headless:true});
+ await mkdir('browser-results',{recursive:true});
+ const page=await browser.newPage({viewport:{width:1440,height:900},colorScheme:'light'});
+ const errors=[],unexpected=[];page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(!r.url().startsWith(origin+'/')||r.method()==='POST')unexpected.push(r.url());});
+ await page.goto(origin);await page.locator('#reply:enabled').waitFor();assert.equal(await page.locator('html').getAttribute('lang'),'en');
+ await page.locator('#loadSample').click();await page.waitForFunction(()=>document.querySelector('#conversationMeta').textContent.includes('Harbor Workshop'));
+ assert.equal(await page.locator('#characters p').count(),2);
+ await page.locator('#message').fill('Hello from the harbor');await page.locator('#send button').click();await page.locator('#reply').click();await page.locator('#messages article').nth(1).waitFor();assert.match(await page.locator('#messages').innerText(),/Mock/);
+ await page.locator('#message').fill('unsent group draft');const privateRoom=await page.locator('#room option').nth(1).getAttribute('value');await page.locator('#room').selectOption(privateRoom);
+ assert.equal(await page.locator('#message').inputValue(),'');assert.equal(await page.locator('#messages article').count(),0);
+ await page.locator('#message').fill('Private message');await page.locator('#send button').click();await page.locator('#room').selectOption('group');assert.equal(await page.locator('#message').inputValue(),'unsent group draft');assert(!(await page.locator('#messages').innerText()).includes('Private message'));
+ const pairRoom=await page.locator('#room option').last().getAttribute('value');await page.locator('#room').selectOption(pairRoom);assert(await page.locator('#send').isHidden());assert(await page.locator('#observerNotice').isVisible());
+ await page.locator('#room').selectOption('group');await page.screenshot({path:'browser-results/desktop.png',fullPage:true});
+ await page.reload();await page.locator('#reply:enabled').waitFor();assert.match(await page.locator('#messages').innerText(),/Hello from the harbor/);assert.equal(await page.locator('#message').inputValue(),'');
+ await page.locator('#worldname').fill('Independent world');await page.locator('#newworld button').click();assert.equal(await page.locator('#messages article').count(),0);
+ await page.locator('#charname').fill('Ari');await page.locator('#description').fill('A fictional archivist.');await page.locator('#newchar button').click();assert.equal(await page.locator('#characters p').count(),1);
+ await page.setViewportSize({width:390,height:844});await page.evaluate(()=>window.scrollTo(0,0));assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Mobile page overflow');await page.screenshot({path:'browser-results/mobile.png',fullPage:true});
+ assert.deepEqual(errors,[]);assert.deepEqual(unexpected,[]);await page.close();
+ console.log('Browser smoke passed: sample import, local mock, room/draft isolation, observation guard, reload, world creation, mobile layout, no external/POST requests.');
+}finally{if(browser)await browser.close();if(child.exitCode===null&&child.signalCode===null){const exit=once(child,'exit');child.kill();await exit;}}
