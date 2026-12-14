@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0
+- Add independent world clocks, pause and manual time advancement.
+- Add per-character daily availability, public events and bounded multi-actor queue.
+- Add stale-result cancellation, restart recovery and foreground mock-only automatic ticks.
+- Add simulation context to model prompts, tests and documentation.
+
 ## 0.2.3
 - Add experimental three-condition natural dialogue benchmark and 12 synthetic cases.
 - Add blinded review files, six-dimension rubric, grounding-error flag, paired descriptive metrics and explicit live-run opt-in.

@@ -1,4 +1,4 @@
-# Dimension Letters OSS · v0.2.3
+# Dimension Letters OSS · v0.3.0
 
 An independent, local-first character messaging and interactive storytelling prototype. No private application code, data, accounts, assets or database are included.
 
@@ -14,6 +14,8 @@ An independent, local-first character messaging and interactive storytelling pro
 - Author feedback loop: approve, revise or reject a character message, retain revision history and explicitly opt in to reuse the latest valid correction as style evidence. See [feedback design](docs/author-feedback.md).
 
 - Experimental Natural Dialogue Benchmark: three controlled comparison conditions, 12 synthetic scenarios, separate blind review/key files, and paired descriptive scoring. See [benchmark protocol](docs/benchmark.md).
+
+- Experimental world simulation: independent clocks, opt-in actor schedules, public events, bounded multi-actor decision queue and stale-response checks. See [simulation design](docs/world-simulation.md).
 
 ## Quick start / 快速开始
 Node.js 22+ is required for the local server and tests.
@@ -36,6 +38,9 @@ node server.mjs
 
 The provider must support Chat Completions with JSON object response mode; see [API reference](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create). A compatible local HTTP server on loopback is also supported. Actual provider interoperability depends on the model. API usage may incur costs, separate from ChatGPT subscriptions. No paid service or API key is required in mock mode.
 
+## World simulation
+Open the World simulation panel, enable actors, configure optional daily UTC activity windows, and arrange an independent public event. Run a tick or enable foreground automatic mock mode. Live model ticks require confirmation and can make up to four requests. See the [design and limitations](docs/world-simulation.md).
+
 ## Tests
 ```sh
 node --test
@@ -45,10 +50,10 @@ node --test
 Run `npm run benchmark:smoke -- benchmark-results-smoke` for a zero-API-cost pipeline check. Real-model evaluation requires explicit opt-in; see [protocol and rubric](docs/benchmark.md). No measured naturalness improvements are claimed.
 
 ## Privacy and deployment limitations
-The server binds to loopback only, checks Host and Origin on model requests, serves an explicit static file allowlist, and does not persist API keys or conversation data. Browser storage and JSON exports are unencrypted. Remote mode sends the selected character profile, world name, current conversation history and scoped memories to the configured model provider; review its retention policy. A confirmation is required before each remote-mode generation. Selected style examples, including opted-in feedback, are sent with scoped context. Full feedback histories remain local and are included in local JSON exports. Speaking turns may use two model requests by default; set DL_LANGUAGE_REVIEW=0 to disable review. Memory isolation is implemented in the client and is not a server-side authorization boundary. This is a single-user local tool, not a public hosted service. Do not expose the server to the internet or use it for confidential data. Model outputs are untrusted and rendered as text.
+The server binds to loopback only, checks Host and Origin on model requests, serves an explicit static file allowlist, and does not persist API keys or conversation data. Browser storage and JSON exports are unencrypted. Remote mode sends the selected character profile, world name, current conversation history and scoped memories to the configured model provider; review its retention policy. A confirmation is required before each remote-mode generation. Selected style examples, including opted-in feedback, and public simulation context are sent with scoped context when used. Full feedback histories remain local and are included in local JSON exports. Speaking turns may use two model requests by default; set DL_LANGUAGE_REVIEW=0 to disable review. Memory isolation is implemented in the client and is not a server-side authorization boundary. This is a single-user local tool, not a public hosted service. Do not expose the server to the internet or use it for confidential data. Model outputs are untrusted and rendered as text.
 
 ## Status
-Early-stage prototype. Manual memory entry and manually triggered reply decisions are implemented. Automatic memory extraction, semantic retrieval, multi-agent scheduling, autonomous time progression, authentication and encrypted storage are not implemented. Live-provider and comprehensive browser testing remain outstanding. Language review is prompt-based; human-level naturalness is not guaranteed.
+Early-stage prototype. Manual memory entry and manually triggered reply decisions are implemented. Automatic memory extraction, semantic retrieval, persistent background multi-agent scheduling, model-generated daily plans, authentication and encrypted storage are not implemented. Live-provider and comprehensive browser testing remain outstanding. Language review is prompt-based; human-level naturalness is not guaranteed.
 
 ## Contributing
 Report reproducible bugs or propose improvements. Never include private messages, credentials or datasets in issues and PRs.

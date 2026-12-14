@@ -2,8 +2,10 @@ import {STORAGE_KEY,createWorld,addCharacter,addMessage,demoReply,initialState} 
 import {remember,forget,contextFor} from './engine.mjs';
 import {addExample,removeExample,selectExamples,validateTurn,mockTurn} from './language.mjs';
 import {recordFeedback,feedbackExamples,clearFeedback} from './feedback.mjs';
-const $=id=>document.getElementById(id); let state; let room='group'; let pending=false; let mode='offline'; let reviewEnabled=true;
+import {simInit,actorConfig,availability,setClock,advanceClock,addEvent,onGroupMessage,takeJob,finishJob,recoverJobs,clearFinished,simulationContext} from './simulation.mjs';
+const $=id=>document.getElementById(id); let state; let room='group'; let pending=false; let mode='offline'; let reviewEnabled=true; let providerReady=false; let simRunning=false;
 try { state=JSON.parse(localStorage.getItem(STORAGE_KEY)) || initialState(); if(!Array.isArray(state.worlds)||!state.worlds.length||!state.worlds.every(w=>Array.isArray(w.characters)&&Array.isArray(w.messages))) state=initialState(); } catch {state=initialState();}
+for(const w of state.worlds)if(w.sim)recoverJobs(w);
 const current=()=>state.worlds.find(w=>w.id===state.active)||state.worlds[0];
 const save=()=>{try{localStorage.setItem(STORAGE_KEY,JSON.stringify(state));$('status').textContent='已保存在本地';}catch{$('status').textContent='无法保存，建议导出数据。';}};
 function opt(select,value,label){const o=document.createElement('option');o.value=value;o.textContent=label;select.append(o);}
@@ -11,12 +13,12 @@ function render(){const selected=$('replychar').value;const w=current(); state.a
  $('room').replaceChildren();opt($('room'),'group','群聊 / Group');w.characters.forEach(c=>opt($('room'),c.id,c.name+' · 私聊'));if(room!=='group'&&!w.characters.some(c=>c.id===room))room='group';$('room').value=room;
  $('characters').replaceChildren();$('replychar').replaceChildren();for(const c of w.characters){const p=document.createElement('p');p.textContent=c.name+' · '+c.description;$('characters').append(p);if(room==='group'||room===c.id)opt($('replychar'),c.id,c.name);}
  if([...$('replychar').options].some(o=>o.value===selected))$('replychar').value=selected;
- $('reply').disabled=pending||!$('replychar').options.length;$('messages').replaceChildren();for(const m of w.messages.filter(m=>m.room===room)){const el=document.createElement('article');el.className=m.sender==='user'?'mine':'';const meta=document.createElement('small');meta.textContent=(m.sender==='user'?'你 / You':w.characters.find(c=>c.id===m.sender)?.name||'Unknown')+' · '+new Date(m.time).toLocaleTimeString();const content=document.createElement('div');content.textContent=m.text;el.append(meta,content);$('messages').append(el);}$('messages').scrollTop=$('messages').scrollHeight;renderMemories();renderExamples();renderFeedback();}
+ $('reply').disabled=pending||!$('replychar').options.length;$('messages').replaceChildren();for(const m of w.messages.filter(m=>m.room===room)){const el=document.createElement('article');el.className=m.sender==='user'?'mine':'';const meta=document.createElement('small');meta.textContent=(m.sender==='user'?'你 / You':w.characters.find(c=>c.id===m.sender)?.name||'Unknown')+' · '+new Date(m.time).toLocaleTimeString();const content=document.createElement('div');content.textContent=m.text;el.append(meta,content);$('messages').append(el);}$('messages').scrollTop=$('messages').scrollHeight;renderMemories();renderExamples();renderFeedback();renderSimulation();}
 function perform(fn){try{fn();save();render();}catch(e){$('status').textContent=e.message;}}
 $('world').onchange=()=>perform(()=>{state.active=$('world').value;room='group';});$('room').onchange=()=>{room=$('room').value;render();};
 $('newworld').onsubmit=e=>{e.preventDefault();perform(()=>{const w=createWorld($('worldname').value);state.worlds.push(w);state.active=w.id;room='group';e.target.reset();});};
 $('newchar').onsubmit=e=>{e.preventDefault();perform(()=>{addCharacter(current(),$('charname').value,$('description').value);e.target.reset();});};
-$('send').onsubmit=e=>{e.preventDefault();perform(()=>{addMessage(current(),'user',$('message').value,room);e.target.reset();});};
+$('send').onsubmit=e=>{e.preventDefault();perform(()=>{const w=current();const m=addMessage(w,'user',$('message').value,room);if(w.sim){advanceClock(w);m.worldTime=new Date(w.sim.now).toISOString();if(room==='group')onGroupMessage(w,m);}e.target.reset();});};
 function renderMemories(){
  const w=current(),id=$('replychar').value, list=$('memorylist');list.replaceChildren();
  for(const m of (w.memories||[]).filter(m=>m.characterId===id&&m.room===room)){
@@ -48,9 +50,9 @@ $('feedbackclear').onclick=()=>{if(confirm('Delete feedback history and learning
 $('replychar').onchange=()=>{renderMemories();renderExamples();renderFeedback();};
 $('exampleform').onsubmit=e=>{e.preventDefault();perform(()=>{addExample(current(),$('replychar').value,room,{situation:$('situation').value,before:$('before').value,after:$('after').value,note:$('stylenote').value});e.target.reset();});};
 $('memoryform').onsubmit=e=>{e.preventDefault();perform(()=>{remember(current(),$('replychar').value,room,$('memorytext').value);e.target.reset();});};
-fetch('/api/status').then(r=>{if(!r.ok)throw Error();return r.json();}).then(x=>{mode=x.provider==='compatible'?'compatible':'mock';reviewEnabled=x.reviewEnabled!==false;$('provider').textContent=mode==='compatible'?'远程/本地兼容模型已配置 · 请求可能产生费用并发送所选上下文':'模拟模式 · 不调用 AI';}).catch(()=>{$('provider').textContent='离线模拟模式 · 启动 Node 服务以连接模型';});
+fetch('/api/status').then(r=>{if(!r.ok)throw Error();return r.json();}).then(x=>{mode=x.provider==='compatible'?'compatible':'mock';providerReady=true;reviewEnabled=x.reviewEnabled!==false;$('provider').textContent=mode==='compatible'?'远程/本地兼容模型已配置 · 请求可能产生费用并发送所选上下文':'模拟模式 · 不调用 AI';}).catch(()=>{providerReady=true;$('provider').textContent='离线模拟模式 · 启动 Node 服务以连接模型';});
 $('reply').onclick=async()=>{
- if(pending)return;const w=current(),id=$('replychar').value,target=room;
+ if(pending||simRunning)return;const w=current(),id=$('replychar').value,target=room;
  let ctx;try{ctx=languageContext(w,id,target);}catch(e){$('status').textContent=e.message;return;}
  if(mode==='compatible'&&!confirm('Send selected character, messages, memories and style examples to the configured provider? '+(reviewEnabled?'Up to two model requests. ':'One model request. ')+'This may incur charges.'))return;
  pending=true;$('reply').disabled=true;$('status').textContent='生成决策…';
@@ -63,4 +65,54 @@ $('reply').onclick=async()=>{
   else $('status').textContent='角色选择暂时不回复。';
  }catch(e){$('status').textContent=e.message;}finally{pending=false;$('reply').disabled=!$('replychar').options.length;}
 };
+
+function renderSimulation(){
+ const w=current(),s=simInit(w),sel=$('simactor'),prev=sel.value;
+ $('simclock').textContent=new Date(s.now).toISOString()+' · '+(s.paused?'已暂停':s.mode);
+ $('clockmode').value=s.mode;$('clockpause').checked=s.paused;
+ sel.replaceChildren();w.characters.forEach(c=>opt(sel,c.id,c.name));
+ if([...sel.options].some(o=>o.value===prev))sel.value=prev;
+ loadActor();
+ $('actorstates').textContent=w.characters.map(c=>c.name+': '+availability(w,c.id).state).join(' · ');
+ $('simqueue').textContent='待处理 '+s.jobs.filter(j=>j.status==='pending').length+' · 运行 '+s.jobs.filter(j=>j.status==='running').length+' · 待触发事件 '+s.events.filter(e=>e.status==='pending').length;
+ $('simtick').disabled=simRunning||pending||s.paused;
+ $('simlog').replaceChildren();for(const l of s.log.slice(-8).reverse()){const p=document.createElement('p');p.textContent=new Date(l.worldTime).toISOString()+' '+l.kind+' '+l.detail;$('simlog').append(p);}
+}
+function fmtMinute(m){return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');}
+function loadActor(){const cfg=simInit(current()).actors[$('simactor').value];$('actorenabled').checked=!!cfg?.enabled;$('actorwindows').value=(cfg?.windows||[]).map(w=>fmtMinute(w.start)+'-'+fmtMinute(w.end)+' '+w.state+' '+w.label).join('\n');}
+function parseWindows(raw){return raw.split('\n').filter(x=>x.trim()).map(line=>{const m=line.trim().match(/^(\d\d):(\d\d)-(\d\d):(\d\d)\s+(available|busy|asleep)(?:\s+(.*))?$/);if(!m||+m[1]>23||+m[2]>59||+m[3]>23||+m[4]>59)throw Error('Use HH:MM-HH:MM available/busy/asleep label');return {start:+m[1]*60+ +m[2],end:+m[3]*60+ +m[4],state:m[5],label:m[6]||''};});}
+$('simactor').onchange=loadActor;
+$('clockform').onsubmit=e=>{e.preventDefault();perform(()=>{const w=current();advanceClock(w);setClock(w,{mode:$('clockmode').value,paused:$('clockpause').checked});});};
+$('advanceform').onsubmit=e=>{e.preventDefault();perform(()=>{const w=current();if(simInit(w).mode!=='manual')throw Error('Select manual clock first');advanceClock(w,{minutes:Number($('advance').value)});});};
+$('actorform').onsubmit=e=>{e.preventDefault();perform(()=>actorConfig(current(),$('simactor').value,{enabled:$('actorenabled').checked,windows:parseWindows($('actorwindows').value)}));};
+$('eventform').onsubmit=e=>{e.preventDefault();perform(()=>{const w=current(),delay=Number($('eventdelay').value);if(!Number.isInteger(delay)||delay<0||delay>1440)throw Error('Invalid delay');advanceClock(w);addEvent(w,{text:$('eventtext').value,due:simInit(w).now+delay*60000});e.target.reset();});};
+$('simclear').onclick=()=>perform(()=>clearFinished(current()));
+async function runSimulation(automatic=false){
+ if(!providerReady||pending||simRunning||document.hidden)return;
+ const w=current(),s=simInit(w);if(s.paused)return;
+ if(automatic&&mode==='compatible'){$('simauto').checked=false;return;}
+ if(mode==='compatible'&&!confirm('Run at most two character decisions (up to four model requests). Public events and selected character context will be sent to the configured provider and may incur charges.'))return;
+ simRunning=true;$('simtick').disabled=true;$('reply').disabled=true;
+ try{
+  advanceClock(w);save();
+  for(let i=0;i<2;i++){
+   if(current()!==w||s.paused||document.hidden)break;
+   const task=takeJob(w);if(!task){save();break;}save();
+   const id=task.job.actorId,source=languageContext(w,id,'group'),snapshot=JSON.stringify(source),ctx=simulationContext(source,task);
+   try{
+    let turn;
+    if(mode==='offline'||mode==='mock'){turn=task.event.kind==='world'?{action:'reply',bubbles:['【Mock / 模拟】'+source.character.name+' 看到了公开事件。']}:mockTurn(ctx);}
+    else{const r=await fetch('/api/reply',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(ctx)});const data=await r.json();if(!r.ok)throw Error(data.error||'Request failed');turn=validateTurn(data);}
+    if(current()!==w||s.paused||document.hidden||availability(w,id).state!=='available'||JSON.stringify(languageContext(w,id,'group'))!==snapshot||s.now!==task.worldTime){finishJob(w,task.job.id,'stale');save();continue;}
+    if(finishJob(w,task.job.id,turn.action==='reply'?'spoken':'silent')&&turn.action==='reply'){
+     for(const bubble of turn.bubbles){const m=addMessage(w,id,bubble,'group');m.source=mode==='compatible'?'model':'mock';m.worldTime=new Date(task.worldTime).toISOString();m.simEventId=task.event.id;}
+    }
+   }catch(e){finishJob(w,task.job.id,'failed');$('status').textContent=e.message;}
+   save();render();
+  }
+ }finally{simRunning=false;save();render();}
+}
+$('simtick').onclick=()=>runSimulation(false);
+setInterval(()=>{if($('simauto').checked&&!document.hidden&&mode!=='compatible'&&simInit(current()).mode==='real')runSimulation(true);},30000);
+
 $('export').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='dimension-letters-local.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};render();save();
