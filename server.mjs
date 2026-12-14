@@ -48,4 +48,4 @@ const server=http.createServer(async(req,res)=>{
  if(req.method!=='GET'||!Object.hasOwn(assets,req.url))return json(res,404,{error:'Not found'});
  try{const file=assets[req.url];res.writeHead(200,{'Content-Type':types[file.split('.').at(-1)],'Cache-Control':'no-store'});res.end(await readFile(new URL(file,import.meta.url)));}catch{res.end();}
 });
-server.listen(port,host,()=>console.log('Dimension Letters OSS 0.3.2 at '+origin+' ('+provider+')'));
+server.listen(port,host,()=>console.log('Dimension Letters OSS 0.3.3 at '+origin+' ('+provider+')'));

@@ -4,3 +4,7 @@ node_modules/
 *.local
 
 benchmark-results*/
+
+.dl-worker/
+*.lock/
+.*.tmp

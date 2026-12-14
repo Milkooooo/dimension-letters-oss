@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.3
+- Add an optional mock-only persistent local world worker with explicit world selection and bounded ticks.
+- Add file-backed snapshots, atomic replacement, exclusive local lock and restart handling.
+- Add worker CLI, regression tests and operational limitations.
+- Expand English project origins, motivations and public reimplementation scope.
+
 ## 0.3.2
 - Add directed fictional relationships, pair private conversations and local author observation.
 - Scope memory, examples and feedback to participant rooms; route optional personal opportunities to private pairs.

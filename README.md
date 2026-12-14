@@ -1,14 +1,20 @@
-# Dimension Letters OSS · v0.3.2
+# Dimension Letters OSS · v0.3.3
 
 An independent, local-first character messaging and interactive storytelling prototype. No private application code, data, accounts, assets or database are included.
 
-## Project background / 项目沿革
+## Project origins and motivation
 
-Dimension Letters began as the author's privately used interactive storytelling and character-messaging project before this public repository was opened. The original private GitHub repository was created on 28 November 2026; the independent public OSS repository was opened on 14 December 2026. These are repository dates, not a claim about the exact start of development.
+Dimension Letters grew out of the author's personal interactive-fiction practice. The earliest project discussion currently documented is 25 November 2026, when the author proposed a familiar messaging-style environment for fictional characters, with multiple independent worlds and continuity through an external memory system. The original private GitHub repository was created on 28 November 2026. This separate public repository was established on 14 December 2026. These dates distinguish the documented concept from the private and public repository histories; they do not establish an earlier exact inception date.
 
-This public edition is an incremental, independently written reimplementation of general mechanisms developed through the earlier personal project, including character-specific language calibration, author feedback, world clocks, schedules and fictional social interactions. Features are being adapted and documented in stages rather than publishing the original private application wholesale. The original private codebase, personal conversations, character datasets, assets and backend remain outside this repository. The public edition does not claim the private project's prior commits, usage or community history as its own open-source activity.
+The initial motivation was a limitation of conventional character chat: a fictional character often exists only in response to the player's latest prompt. Conversations can become repetitive, relationships flatten into generic personality traits, and a world with many characters can lose its continuity whenever the player is absent. For long-form storytelling, the author wanted an environment in which group conversations, private exchanges, character memories and everyday activities belong to the same ongoing fictional world.
 
-本项目源于作者此前自用的次元来信项目。公开版于 2026 年 12 月 14 日建立独立仓库，以重新实现与逐步移植通用机制的方式持续建设，原版私有仓库创建于 2026 年 11 月 28 日。两者的代码、数据与提交历史相互独立。公开版仍处于实验性开发阶段，具体已实现能力以本仓库代码、测试和变更日志为准。
+This led to an author-centered approach to natural dialogue: corrections are retained as revision history rather than discarded, relevant examples can be retrieved with explicit permission, and character decisions may include silence rather than obligatory replies. The project also explores how time, individual routines, directed relationships and limited knowledge can support a coherent ensemble narrative.
+
+## Why an open implementation?
+
+The public edition makes these general mechanisms available as an inspectable, local-first experimental framework for interactive fiction, character simulation and dialogue-system research. Its intended value is to help developers and writers investigate character consistency, context-sensitive language, author feedback, and the continuity of fictional social worlds. A small, transparent implementation and documented comparison protocol are intended to make experiments easier to reproduce, inspect and extend.
+
+The public project is an incremental, independently written reimplementation of ideas developed in the earlier private project. General mechanisms are being adapted and documented in stages. The original private source code, personal conversations, fictional character datasets, assets and backend are not published. Private development history and usage are not represented as public contributions, adoption or measured research results. The current implementation is experimental; capabilities and limitations are described in the code, tests and changelog.
 
 ## Features
 - Separate worlds, fictional character profiles, group and private chats.
@@ -29,13 +35,15 @@ This public edition is an incremental, independently written reimplementation of
 
 - Fictional social network: directed relationships, isolated character-to-character private rooms, author observation and optional private routing of personal opportunities. See [social network design](docs/social-network.md).
 
-## Quick start / 快速开始
+- Optional persistent, mock-only world worker with local snapshot checkpoints, explicit world selection, bounded ticks and restart recovery. See [worker documentation](docs/persistent-worker.md).
+
+## Quick start
 Node.js 22+ is required for the local server and tests.
 
 ```sh
 node server.mjs
 ```
-Open **http://127.0.0.1:8000** (not localhost). Create a character, select a chat, send a message, optionally add memories, then click Generate character decision (生成角色决策). Default mock mode makes no AI requests.
+Open **http://127.0.0.1:8000** (not localhost). Create a character, select a chat, send a message, optionally add memories, then click the character decision button. Default mock mode makes no AI requests.
 
 ### Optional AI provider
 Set environment variables on the local server, never in browser code or committed files. Example for a POSIX shell:
@@ -53,6 +61,9 @@ The provider must support Chat Completions with JSON object response mode; see [
 ## World simulation
 Open the World simulation panel, enable actors, configure optional daily UTC activity windows, and arrange an independent public event. Run a tick or enable foreground automatic mock mode. Live model ticks require confirmation and can make up to four requests. See the [design and limitations](docs/world-simulation.md).
 
+## Persistent worker
+The optional command-line worker runs independently of the browser on an exported copy of selected worlds, in mock mode only. See [usage and limitations](docs/persistent-worker.md). There is no live browser synchronization.
+
 ## Tests
 ```sh
 node --test
@@ -62,10 +73,10 @@ node --test
 Run `npm run benchmark:smoke -- benchmark-results-smoke` for a zero-API-cost pipeline check. Real-model evaluation requires explicit opt-in; see [protocol and rubric](docs/benchmark.md). No measured naturalness improvements are claimed.
 
 ## Privacy and deployment limitations
-The server binds to loopback only, checks Host and Origin on model requests, serves an explicit static file allowlist, and does not persist API keys or conversation data. Browser storage and JSON exports are unencrypted. Remote mode sends the selected character profile, world name, current conversation history and scoped memories to the configured model provider; review its retention policy. A confirmation is required before each remote-mode generation. Selected style examples, including opted-in feedback, and public simulation context are sent with scoped context when used. Full feedback histories remain local and are included in local JSON exports. Speaking turns may use two model requests by default; set DL_LANGUAGE_REVIEW=0 to disable review. Memory isolation is implemented in the client and is not a server-side authorization boundary. This is a single-user local tool, not a public hosted service. Do not expose the server to the internet or use it for confidential data. Model outputs are untrusted and rendered as text.
+The server binds to loopback only, checks Host and Origin on model requests, serves an explicit static file allowlist, and does not persist API keys or browser conversation data; the optional worker stores an explicitly exported copy locally. Browser storage and JSON exports are unencrypted. Remote mode sends the selected character profile, world name, current conversation history and scoped memories to the configured model provider; review its retention policy. A confirmation is required before each remote-mode generation. Selected style examples, including opted-in feedback, and public simulation context are sent with scoped context when used. Full feedback histories remain local and are included in local JSON exports. Speaking turns may use two model requests by default; set DL_LANGUAGE_REVIEW=0 to disable review. Memory isolation is implemented in the client and is not a server-side authorization boundary. This is a single-user local tool, not a public hosted service. Do not expose the server to the internet or use it for confidential data. Model outputs are untrusted and rendered as text.
 
 ## Status
-Early-stage prototype. Manual memory entry and manually triggered reply decisions are implemented. Automatic memory extraction, semantic retrieval, persistent background multi-agent scheduling, automatic model-generated daily plans, authentication and encrypted storage are not implemented. Live-provider and comprehensive browser testing remain outstanding. Language review is prompt-based; human-level naturalness is not guaranteed.
+Early-stage prototype. Manual memory entry and manually triggered reply decisions are implemented. Automatic memory extraction, semantic retrieval, live-model background scheduling and browser/worker synchronization, automatic model-generated daily plans, authentication and encrypted storage are not implemented. Live-provider and comprehensive browser testing remain outstanding. Language review is prompt-based; human-level naturalness is not guaranteed.
 
 ## Contributing
 Report reproducible bugs or propose improvements. Never include private messages, credentials or datasets in issues and PRs.

@@ -1,13 +1,14 @@
 {
   "name": "dimension-letters-oss",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "private": true,
   "type": "module",
   "scripts": {
     "start": "node server.mjs",
     "test": "node --test",
     "benchmark:smoke": "node benchmark/cli.mjs smoke",
-    "benchmark:live": "node benchmark/cli.mjs live"
+    "benchmark:live": "node benchmark/cli.mjs live",
+    "worker": "node worker/cli.mjs"
   },
   "engines": {
     "node": ">=22"
