@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.3
+- Add experimental three-condition natural dialogue benchmark and 12 synthetic cases.
+- Add blinded review files, six-dimension rubric, grounding-error flag, paired descriptive metrics and explicit live-run opt-in.
+- Add regression tests and document evaluation limitations; no real-model scores claimed.
+
 ## 0.2.2
 - Add local author approval, rejection and message revision history.
 - Retrieve only latest opted-in model-message corrections in matching scope.

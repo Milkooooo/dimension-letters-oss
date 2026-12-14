@@ -1,4 +1,4 @@
-# Dimension Letters OSS · v0.2.2
+# Dimension Letters OSS · v0.2.3
 
 An independent, local-first character messaging and interactive storytelling prototype. No private application code, data, accounts, assets or database are included.
 
@@ -12,6 +12,8 @@ An independent, local-first character messaging and interactive storytelling pro
 - Experimental natural dialogue engine: scoped user-curated examples, ordered bubbles and optional second-pass review. See [design and limits](docs/natural-dialogue.md).
 
 - Author feedback loop: approve, revise or reject a character message, retain revision history and explicitly opt in to reuse the latest valid correction as style evidence. See [feedback design](docs/author-feedback.md).
+
+- Experimental Natural Dialogue Benchmark: three controlled comparison conditions, 12 synthetic scenarios, separate blind review/key files, and paired descriptive scoring. See [benchmark protocol](docs/benchmark.md).
 
 ## Quick start / 快速开始
 Node.js 22+ is required for the local server and tests.
@@ -38,6 +40,9 @@ The provider must support Chat Completions with JSON object response mode; see [
 ```sh
 node --test
 ```
+
+## Benchmark
+Run `npm run benchmark:smoke -- benchmark-results-smoke` for a zero-API-cost pipeline check. Real-model evaluation requires explicit opt-in; see [protocol and rubric](docs/benchmark.md). No measured naturalness improvements are claimed.
 
 ## Privacy and deployment limitations
 The server binds to loopback only, checks Host and Origin on model requests, serves an explicit static file allowlist, and does not persist API keys or conversation data. Browser storage and JSON exports are unencrypted. Remote mode sends the selected character profile, world name, current conversation history and scoped memories to the configured model provider; review its retention policy. A confirmation is required before each remote-mode generation. Selected style examples, including opted-in feedback, are sent with scoped context. Full feedback histories remain local and are included in local JSON exports. Speaking turns may use two model requests by default; set DL_LANGUAGE_REVIEW=0 to disable review. Memory isolation is implemented in the client and is not a server-side authorization boundary. This is a single-user local tool, not a public hosted service. Do not expose the server to the internet or use it for confidential data. Model outputs are untrusted and rendered as text.
