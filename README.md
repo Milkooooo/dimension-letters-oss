@@ -1,4 +1,4 @@
-# Dimension Letters OSS · v0.4.1
+# Dimension Letters OSS · v0.4.2
 
 An independent, local-first character messaging and interactive storytelling prototype. No private application code, data, accounts, assets or database are included.
 
@@ -41,6 +41,8 @@ The public project is an incremental, independently written reimplementation of 
 
 - Portable world and character templates with explicit design-only export, fresh identities, paused imports and reusable style/routine configuration. See [template format](docs/templates.md).
 
+- Developer SDK: a public ESM entry point, scoped character-turn API, composable world and worker functions, and a zero-cost runnable example. See [SDK documentation](docs/sdk.md).
+
 ## Quick start
 Node.js 22+ is required for the local server and tests.
 
@@ -73,6 +75,9 @@ Optional local JSON manifests can add bounded review diagnostics and public work
 
 ## Templates
 Use the browser template panel to preview, import and export design-only JSON. Start with the [original example world](templates/harbor-workshop.json); see [schema and privacy limits](docs/templates.md). Templates are not full backups and are never uploaded automatically.
+
+## Developer SDK
+Run `npm run example:sdk` for a local end-to-end mock example. See [developer API](docs/sdk.md) for imports, provider callbacks and state ownership. The package is not published to npm.
 
 ## Tests
 ```sh

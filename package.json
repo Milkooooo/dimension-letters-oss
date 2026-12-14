@@ -1,6 +1,6 @@
 {
   "name": "dimension-letters-oss",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,9 +8,13 @@
     "test": "node --test",
     "benchmark:smoke": "node benchmark/cli.mjs smoke",
     "benchmark:live": "node benchmark/cli.mjs live",
-    "worker": "node worker/cli.mjs"
+    "worker": "node worker/cli.mjs",
+    "example:sdk": "node examples/sdk-demo.mjs"
   },
   "engines": {
     "node": ">=22"
+  },
+  "exports": {
+    ".": "./sdk/index.mjs"
   }
 }
