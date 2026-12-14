@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0
+- Add opt-in declarative JSON plugin API for advisory language diagnostics and public worker events.
+- Validate manifests, permissions, world scope and occurrence deduplication; no executable extensions.
+- Add example manifest, integration tests and developer documentation.
+
 ## 0.3.3
 - Add an optional mock-only persistent local world worker with explicit world selection and bounded ticks.
 - Add file-backed snapshots, atomic replacement, exclusive local lock and restart handling.

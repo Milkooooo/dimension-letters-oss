@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "plugins": [
+    {
+      "id": "dialogue-advisory",
+      "name": "Dialogue advisory example",
+      "version": "1.0.0",
+      "enabled": false,
+      "permissions": [
+        "dialogue.review"
+      ],
+      "rules": [
+        {
+          "id": "many-bubbles",
+          "kind": "bubble-count",
+          "limit": 4
+        },
+        {
+          "id": "generic-phrase",
+          "kind": "phrase-present",
+          "phrase": "Is there anything else"
+        }
+      ]
+    },
+    {
+      "id": "workshop-bulletin",
+      "name": "Workshop bulletin example",
+      "version": "1.0.0",
+      "enabled": false,
+      "permissions": [
+        "world.public-event"
+      ],
+      "events": [
+        {
+          "id": "daily-notice",
+          "worldIds": [
+            "replace-with-world-id"
+          ],
+          "minute": 720,
+          "weekdays": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "text": "The workshop bulletin is due."
+        }
+      ]
+    }
+  ]
+}

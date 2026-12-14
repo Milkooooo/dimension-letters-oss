@@ -1,4 +1,4 @@
-# Dimension Letters OSS · v0.3.3
+# Dimension Letters OSS · v0.4.0
 
 An independent, local-first character messaging and interactive storytelling prototype. No private application code, data, accounts, assets or database are included.
 
@@ -37,6 +37,8 @@ The public project is an incremental, independently written reimplementation of 
 
 - Optional persistent, mock-only world worker with local snapshot checkpoints, explicit world selection, bounded ticks and restart recovery. See [worker documentation](docs/persistent-worker.md).
 
+- Declarative plugin API: opt-in JSON extensions for advisory dialogue diagnostics and recurring public events in the mock worker. See [plugin API](docs/plugins.md).
+
 ## Quick start
 Node.js 22+ is required for the local server and tests.
 
@@ -63,6 +65,9 @@ Open the World simulation panel, enable actors, configure optional daily UTC act
 
 ## Persistent worker
 The optional command-line worker runs independently of the browser on an exported copy of selected worlds, in mock mode only. See [usage and limitations](docs/persistent-worker.md). There is no live browser synchronization.
+
+## Extensions
+Optional local JSON manifests can add bounded review diagnostics and public worker events without executing third-party code. See [plugin API and sample](docs/plugins.md). Extensions are disabled by default.
 
 ## Tests
 ```sh

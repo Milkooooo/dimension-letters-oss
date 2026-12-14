@@ -2,6 +2,9 @@ import http from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {validateExamples,validateTurn,mockTurn,generateTurn} from './language.mjs';
 import {validateBlocks,planPrompt} from './planning.mjs';
+import {loadPlugins} from './plugins/load.mjs';
+import {reviewSignals} from './plugins/registry.mjs';
+const plugins=await loadPlugins(process.env.DL_PLUGIN_FILE);
 const reviewEnabled=process.env.DL_LANGUAGE_REVIEW!=='0';
 const port=Number(process.env.PORT||8000);
 if(!Number.isInteger(port)||port<1024||port>65535)throw Error('Invalid PORT');
@@ -42,10 +45,10 @@ const server=http.createServer(async(req,res)=>{
    const data=await upstream.json();
    return JSON.parse(data.choices?.[0]?.message?.content||'');};
    if(req.url==='/api/plan'){const proposal=await complete(planPrompt(ctx));return json(res,200,{blocks:validateBlocks(proposal?.blocks)});}
-   return json(res,200,await generateTurn(ctx,complete,reviewEnabled));
+   return json(res,200,await generateTurn(ctx,complete,reviewEnabled,turn=>reviewSignals(plugins,turn)));
   }catch{return json(res,502,{error:'Model reply unavailable or invalid'});}finally{busy=false;}
  }
  if(req.method!=='GET'||!Object.hasOwn(assets,req.url))return json(res,404,{error:'Not found'});
  try{const file=assets[req.url];res.writeHead(200,{'Content-Type':types[file.split('.').at(-1)],'Cache-Control':'no-store'});res.end(await readFile(new URL(file,import.meta.url)));}catch{res.end();}
 });
-server.listen(port,host,()=>console.log('Dimension Letters OSS 0.3.3 at '+origin+' ('+provider+')'));
+server.listen(port,host,()=>console.log('Dimension Letters OSS 0.4.0 at '+origin+' ('+provider+')'));
